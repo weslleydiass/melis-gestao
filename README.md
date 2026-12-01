@@ -1,1 +1,56 @@
-# melis-gestao
+# Melis Gestão
+
+App de gestão da **Melis Móveis Planejados** (Ribeirão Preto/SP): orçamentos, clientes, produção, financeiro e tabela de preços.
+
+- Instalável no Android pelo Chrome (PWA) e **funciona sem internet**.
+- Os dados ficam **no próprio celular** (IndexedDB). Use **Preços → Fazer backup** com frequência.
+- Não precisa de servidor nem de build: são arquivos estáticos (HTML, CSS e JS).
+
+Endereço (depois de ativar o GitHub Pages): **https://weslleydiass.github.io/melis-gestao/**
+
+## Instalar no Android
+
+1. Abra o link acima no **Google Chrome** do celular (com internet, só na primeira vez).
+2. Toque no botão **"Instalar app"** no topo do app **ou** no menu **⋮** (três pontinhos) → **"Instalar app"** / **"Adicionar à tela inicial"** → **Instalar**.
+3. O ícone **"Melis Gestão"** (M cobre no fundo preto) aparece na tela inicial. Abra por ele: o app abre em tela cheia, sem barra do navegador.
+4. Pronto: a partir daí funciona mesmo sem internet.
+
+### Trocar de celular sem perder nada
+1. No celular antigo: **Preços → Fazer backup** → baixe ou envie o arquivo `melis-backup-AAAA-MM-DD.json` (Drive, WhatsApp, e-mail).
+2. No celular novo: instale o app, vá em **Preços → Restaurar backup** e escolha o arquivo.
+
+> Atenção: se você limpar os dados do Chrome ou desinstalar o app, os dados do aparelho são apagados. Mantenha um backup recente.
+
+## Publicar no GitHub Pages (uma vez só)
+
+1. No GitHub, abra o repositório → **Settings** → **Pages**.
+2. Em **Build and deployment → Source**, escolha **Deploy from a branch**.
+3. Em **Branch**, escolha **main** e a pasta **/ (root)** → **Save**.
+4. Em 1–2 minutos o endereço `https://weslleydiass.github.io/melis-gestao/` fica no ar.
+
+## Cálculos
+
+- **Rápido:** preço da tabela × medida (mm ÷ 1000 = m; m² = largura × altura) × quantidade + frete. Esse total é o preço no cartão.
+- **Detalhado:**
+  - Custo = material + (dias × valor do dia) + deslocamento + despesas
+  - Cartão = custo × (1 + margem%) ÷ (1 − taxa maquininha% − imposto%)
+  - À vista = cartão × (1 − desconto à vista%)
+  - Lucro à vista = à vista × (1 − imposto%) − custo; comparação com material × 3
+- Parcela = cartão ÷ nº de parcelas (padrão 10x sem juros).
+- Calculadora de chapas: área ÷ (2,75 × 1,84 m × 80%) = chapas.
+
+## Estrutura
+
+```
+index.html           tela principal
+css/app.css          visual (cores da marca, fonte Manrope)
+js/app.js            toda a lógica do app
+js/jspdf.umd.min.js  gerador de PDF (funciona offline)
+fonts/               Manrope
+icons/               ícones 192/512 (normal e maskable)
+manifest.json        dados de instalação (nome, ícones, cores)
+sw.js                service worker (modo offline)
+docs/prints/         prints das telas em 360 e 412 px
+```
+
+Ao alterar arquivos, aumente o número da versão em `sw.js` (`CACHE`) para os celulares receberem a atualização.

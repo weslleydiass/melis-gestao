@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Melis Gestão</title>
+  <meta name="description" content="Gestão da Melis Móveis Planejados: orçamentos, clientes, produção e financeiro.">
+  <meta name="theme-color" content="#141211">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Melis Gestão">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preload" href="fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="marca-m" aria-hidden="true">M</div>
+    <div class="marca-txt">
+      <b>Melis Gestão</b>
+      <small>Móveis Planejados</small>
+    </div>
+    <div class="acoes-topo">
+      <button class="btn-instalar" id="btnInstalar" hidden>Instalar app</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="tela" id="tela-orcar"></section>
+    <section class="tela" id="tela-clientes" hidden></section>
+    <section class="tela" id="tela-producao" hidden></section>
+    <section class="tela" id="tela-financeiro" hidden></section>
+    <section class="tela" id="tela-precos" hidden></section>
+  </main>
+
+  <nav class="abas" aria-label="Abas">
+    <button data-aba="orcar" class="ativo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h2M14 10h2M8 14h2M14 14h2M8 18h2M14 18h2"/></svg>
+      Orçar
+    </button>
+    <button data-aba="clientes">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M16 4a4 4 0 0 1 0 8M18 15c2.5.6 4 2.5 4 6"/></svg>
+      Clientes
+    </button>
+    <button data-aba="producao">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>
+      Produção
+    </button>
+    <button data-aba="financeiro">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.5"/><path d="M6 10v5M18 10v5"/></svg>
+      Financeiro
+    </button>
+    <button data-aba="precos">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="8" cy="8" r="1.5"/></svg>
+      Preços
+    </button>
+  </nav>
+
+  <input type="file" id="arquivoBackup" accept="application/json,.json" hidden>
+  <script src="js/app.js"></script>
+</body>
+</html>
