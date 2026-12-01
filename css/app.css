@@ -356,3 +356,16 @@ details.recolhe[open] > summary::after { content: "－"; }
 .ia-duvidas ul { margin: 6px 0 0; padding-left: 18px; }
 .giro { width: 18px; height: 18px; border: 2.5px solid currentColor; border-right-color: transparent; border-radius: 50%; display: inline-block; animation: gira .8s linear infinite; }
 @keyframes gira { to { transform: rotate(360deg); } }
+
+/* proposta: fotos, parcelas, logo */
+.marca-logo { height: 40px; width: auto; flex: none; display: block; }
+.sub-tit { font-weight: 800; margin: 14px 0 8px; padding-top: 12px; border-top: 1px dashed var(--linha); }
+details.recolhe.mini { margin-top: 8px; border-top: 1px dashed var(--linha); }
+details.recolhe.mini > summary { font-size: 14px; color: var(--cobre-escuro); }
+.foto-campo { display: flex; align-items: center; gap: 10px; position: relative; }
+.foto-campo img, .foto-vazia { width: 96px; height: 72px; object-fit: contain; border-radius: 10px; border: 1px solid var(--linha); background: #fff; flex: none; }
+.foto-vazia { display: grid; place-items: center; font-size: 12px; color: var(--suave); }
+.foto-campo .ia-x { left: 66px; right: auto; top: 2px; }
+.parcelas-pag { display: grid; gap: 8px; }
+.pp-linha { display: grid; grid-template-columns: minmax(0, 1fr) 92px 44px; gap: 8px; align-items: center; }
+.pp-val { grid-column: 1 / -1; font-size: 13px; color: var(--suave); margin-top: -4px; }
