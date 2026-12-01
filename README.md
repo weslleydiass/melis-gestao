@@ -45,6 +45,14 @@ No orçamento **Detalhado**, abra **"📷 Ler foto ou projeto com IA"**, envie a
 - A chave fica só no celular (não vai no backup). Cada análise custa alguns centavos de dólar.
 - O resto do app continua funcionando sem internet.
 
+## Categoria do cliente (orçamento detalhado)
+
+- **Classe A** (cliente que paga mais): material × 3,2 + 10% (padrão).
+- **Classe B** (cliente mais sensível a preço): material × 3 (padrão, o método de sempre).
+- **Custo + margem:** a fórmula com dias de trabalho, margem e taxa da maquininha.
+
+O acréscimo % é a margem para dar desconto ou pagar o RT do arquiteto. Os padrões ficam em **Preços → Categorias de cliente**, e cada orçamento pode mudar o multiplicador e o acréscimo. A categoria fica no cadastro do cliente e é puxada para o orçamento. O orçamento salvo guarda o material, o multiplicador e o acréscimo usados.
+
 ## Cálculos
 
 - **Rápido:** preço da tabela × medida (mm ÷ 1000 = m; m² = largura × altura) × quantidade + frete. Esse total é o preço no cartão.

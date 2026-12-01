@@ -67,7 +67,7 @@ const DB = {
 const CHAVES = ['config', 'tipos', 'materiais', 'clientes', 'orcamentos', 'producao', 'financeiro', 'meta'];
 
 const PADRAO = {
-  config: { margem: 30, taxa: 10, desconto: 8, imposto: 0, dia: 350, parcelas: 10, chapaL: 2750, chapaA: 1840, aproveitamento: 80, validade: 15 },
+  config: { margem: 30, taxa: 10, desconto: 8, imposto: 0, dia: 350, parcelas: 10, chapaL: 2750, chapaA: 1840, aproveitamento: 80, validade: 15, classeAmult: 3.2, classeAacr: 10, classeBmult: 3, classeBacr: 0 },
   tipos: [
     { id: 't1', nome: 'Cozinha – armário superior', desc: 'Com fundo', unidade: 'm', preco: 1085, altura: 900, prof: 350 },
     { id: 't2', nome: 'Cozinha – armário inferior só com portas', desc: 'Sem fundo', unidade: 'm', preco: 1411, altura: 750, prof: 550 },
@@ -150,6 +150,7 @@ const ORIGENS = ['Instagram', 'Indicação', 'WhatsApp', 'Google', 'Passou na lo
 const UNID = { m: 'm (metro linear)', m2: 'm² (área)', un: 'unidade' };
 const UNID_CURTA = { m: 'm', m2: 'm²', un: 'un' };
 const CONTATO = { whats: '(16) 92000-5771', insta: '@melisplanejados_', cidade: 'Ribeirão Preto/SP', frase: 'Seu projeto, do seu jeito!' };
+const CLASSES = { A: 'Classe A', B: 'Classe B' };
 const STATUS = { enviado: 'Enviado', aprovado: 'Aprovado', perdido: 'Perdido' };
 
 /* ======================= ícones ======================= */
@@ -237,6 +238,7 @@ function novoDraft(cliente) {
     descricao: '', mats: [], dias: '', desloc: '', despesas: '',
     prazo: '', validade: '', obs: '', status: 'enviado', sujo: false,
     titulo: '', local: '', acabamento: '', valorFinal: '', pagModo: 'padrao', pagParcelas: [], moveis: [],
+    metodo: CLASSES[cliente?.categoria] ? cliente.categoria : 'B', mult: '', acr: '',
   };
 }
 function itemRapido(tipo) {
@@ -283,7 +285,15 @@ function calc(o, cfg = o.cfg || S.config) {
     const taxa = pct(cfg.taxa), imp = pct(cfg.imposto), margem = pct(cfg.margem);
     const div = 1 - taxa - imp;
     r.divisorInvalido = div <= 0;
-    r.cartao = div > 0 ? (r.custo * (1 + margem)) / div : 0;
+    r.formula = div > 0 ? (r.custo * (1 + margem)) / div : 0;
+    r.metodo = CLASSES[o.metodo] ? o.metodo : 'formula';
+    if (r.metodo !== 'formula') {
+      const c = cfg.classeAmult != null ? cfg : { ...PADRAO.config, ...cfg };
+      r.mult = String(o.mult ?? '').trim() !== '' ? parseNum(o.mult) : parseNum(c[`classe${r.metodo}mult`]);
+      r.acr = String(o.acr ?? '').trim() !== '' ? parseNum(o.acr) : parseNum(c[`classe${r.metodo}acr`]);
+      r.materialMult = r.material * r.mult;
+      r.cartao = r.materialMult * (1 + r.acr / 100);
+    } else r.cartao = r.formula;
     r.taxaValor = r.cartao * taxa;
     r.impostoValor = r.cartao * imp;
     r.lucroCartao = r.cartao * (1 - taxa - imp) - r.custo;
@@ -417,6 +427,7 @@ function editorDetalhado(o) {
         ${calcChapasHTML('det')}
       </details>
     </div>
+    <div class="card" id="metodo-box">${metodoHTML(o)}</div>
     <div class="card">
       <h3>Mão de obra e despesas</h3>
       <div class="grade g2">
@@ -426,6 +437,24 @@ function editorDetalhado(o) {
         <label class="campo"><span>Outras despesas</span>${campoRS('data-f="despesas"', o.despesas)}</label>
       </div>
     </div>`;
+}
+
+function metodoHTML(o) {
+  const m = CLASSES[o.metodo] ? o.metodo : 'formula';
+  const c = S.config;
+  return `<h3>Categoria do cliente e preço</h3>
+    <div class="seg">
+      <button data-act="metodo" data-v="A" class="${m === 'A' ? 'ativo' : ''}">Classe A</button>
+      <button data-act="metodo" data-v="B" class="${m === 'B' ? 'ativo' : ''}">Classe B</button>
+      <button data-act="metodo" data-v="formula" class="${m === 'formula' ? 'ativo' : ''}">Custo + margem</button>
+    </div>
+    ${m === 'formula' ? `<div class="dica">Preço = custo (material + seus dias + deslocamento + despesas) × (1 + margem ${num(c.margem)}%) ÷ (1 − taxa ${num(c.taxa)}% − imposto ${num(c.imposto)}%).</div>` : `
+    <div class="grade g2">
+      <label class="campo"><span>Multiplicador do material</span>${campoNum('data-f="mult"', o.mult, { suf: '×', ph: num(c[`classe${m}mult`]) })}</label>
+      <label class="campo"><span>Acréscimo (desconto/RT)</span>${campoNum('data-f="acr"', o.acr, { suf: '%', ph: num(c[`classe${m}acr`]) })}</label>
+    </div>
+    <div class="calc-res" id="metodo-prev" style="margin-top:10px"></div>
+    <div class="dica" style="margin-top:6px">Padrão da ${CLASSES[m]}: material × ${num(c[`classe${m}mult`])} + ${num(c[`classe${m}acr`])}% (muda na aba Preços). O acréscimo é a sua margem para dar desconto ou pagar o RT do arquiteto.</div>`}`;
 }
 
 function atualizarTotais() {
@@ -444,6 +473,8 @@ function atualizarTotais() {
     });
   } else {
     o.mats.forEach((m, i) => { const b = $('#mat-tot-' + i); if (b) b.textContent = brl(parseNum(m.qtd) * parseNum(m.preco)); });
+    const mp = $('#metodo-prev');
+    if (mp && r.metodo !== 'formula') mp.innerHTML = `Material ${brl(r.material)} × ${num(r.mult)} = ${brl(r.materialMult)}${r.acr ? `<br>+ ${num(r.acr)}% = <b>${brl(r.cartao)}</b>` : ` → <b>${brl(r.cartao)}</b>`}`;
   }
   const dest = $('#destaque');
   const dh = destaqueHTML(o, r);
@@ -465,19 +496,20 @@ function atualizarTotais() {
       ${L('Deslocamento', brl(r.desloc))}
       ${L('Outras despesas', brl(r.despesas))}
       ${L('Custo total', brl(r.custo), 'forte')}
-      ${L(`Margem ${num(S.config.margem)}% + taxa ${num(S.config.taxa)}%${parseNum(S.config.imposto) ? ` + imposto ${num(S.config.imposto)}%` : ''}`, brl(r.cartao - r.custo))}
-      ${L('Preço no cartão', brl(r.cartao), 'forte')}
+      ${r.metodo === 'formula' ? L(`Margem ${num(S.config.margem)}% + taxa ${num(S.config.taxa)}%${parseNum(S.config.imposto) ? ` + imposto ${num(S.config.imposto)}%` : ''}`, brl(r.cartao - r.custo))
+        : `${L(`${CLASSES[r.metodo]}: material × ${num(r.mult)}`, brl(r.materialMult))}${r.acr ? L(`+ ${num(r.acr)}% (desconto/RT)`, brl(r.cartao - r.materialMult)) : ''}`}
+      ${L('Preço (cheio / no cartão)', brl(r.cartao), 'forte')}
       ${L('Lucro se pagar à vista', `<span class="${r.lucroVista >= 0 ? 'pos' : 'neg'}">${brl(r.lucroVista)}</span>`, 'forte')}
       ${L('Lucro se pagar no cartão', brl(r.lucroCartao))}
       ${L('Você recebe à vista (seus dias + lucro)', brl(r.recebeVista))}
       ${(() => { const p = proposta(o); if (!p.fechado && !p.pers) return ''; const lf = p.valorRef * (1 - pct(S.config.imposto)) - r.custo; return L(`Lucro com o valor da proposta (${brl(p.valorRef)})`, `<span class="${lf >= 0 ? 'pos' : 'neg'}">${brl(lf)}</span>`, 'forte'); })()}
       ${r.divisorInvalido ? '<div class="dica" style="color:var(--vermelho)">Taxa + imposto chegam a 100% — ajuste na aba Preços.</div>' : ''}
-      <div class="comparativo">
+      ${r.metodo !== 'formula' ? `<div class="comparativo">Pela fórmula custo + margem daria <b>${brl(r.formula)}</b> no cartão. A ${CLASSES[r.metodo]} fica <b>${brl(Math.abs(r.cartao - r.formula))} ${r.cartao >= r.formula ? 'acima' : 'abaixo'}</b>.</div>` : `<div class="comparativo">
         <b>Comparação com o método antigo (material × 3)</b><br>
         Material × 3 = <b>${brl(r.antigo)}</b><br>
         Novo preço à vista = <b>${brl(r.vista)}</b><br>
         ${r.material > 0 ? (r.difAntigo >= 0 ? `O novo cálculo fica <b>${brl(r.difAntigo)} acima</b> do método antigo.` : `O novo cálculo fica <b>${brl(-r.difAntigo)} abaixo</b> do método antigo.`) : 'Adicione materiais para comparar.'}
-      </div>`;
+      </div>`}`;
   }
   const info = $('#cli-info');
   if (info) {
@@ -530,6 +562,7 @@ function renderSalvos() {
           <div style="text-align:right"><div class="valor">${brl(p.valorRef)}</div><div class="meta">${p.pers ? (p.fechado ? 'valor fechado' : 'valor final') : 'à vista'}</div></div>
         </div>
         <div class="meta" style="margin-top:6px">${esc(resumoOrc(o))}</div>
+        ${o.modo === 'detalhado' ? (() => { const r = p.r; return `<div class="meta">${r.metodo === 'formula' ? 'Custo + margem' : `<span class="selo cobre">${CLASSES[r.metodo]}</span> material ${brl(r.material)} × ${num(r.mult)}${r.acr ? ` + ${num(r.acr)}%` : ''}`}</div>`; })() : ''}
         <div class="meta">${p.pers ? p.pagamento.map((x) => `${num(x.pct)}% ${esc(x.nome.toLowerCase())}`).join(' + ') : `Cartão: ${p.parcelas}x ${brl(p.parcela)} (${brl(p.cartao)})`}</div>
         <div class="status-seg">
           ${Object.keys(STATUS).map((s) => `<button class="${s} ${o.status === s ? 'on' : ''}" data-act="orc-status" data-id="${o.id}" data-v="${s}">${STATUS[s]}</button>`).join('')}
@@ -563,11 +596,12 @@ async function salvarOrcamento() {
     }
   }
   if (!o.id) { o.id = uid(); S.meta.seq = (S.meta.seq || 0) + 1; o.numero = S.meta.seq; o.data = hoje(); await salvar('meta'); }
-  const cfg = { margem: S.config.margem, taxa: S.config.taxa, desconto: S.config.desconto, imposto: S.config.imposto, dia: S.config.dia, parcelas: S.config.parcelas };
+  const cfg = { margem: S.config.margem, taxa: S.config.taxa, desconto: S.config.desconto, imposto: S.config.imposto, dia: S.config.dia, parcelas: S.config.parcelas,
+    classeAmult: S.config.classeAmult, classeAacr: S.config.classeAacr, classeBmult: S.config.classeBmult, classeBacr: S.config.classeBacr };
   const copia = JSON.parse(JSON.stringify({ ...o, cfg, sujo: undefined, atualizado: new Date().toISOString() }));
   const r = calc(copia);
   const pr = proposta(copia);
-  copia.totais = { cartao: pr.cartao, vista: pr.vista, parcela: pr.parcela, final: pr.valorRef };
+  copia.totais = { cartao: pr.cartao, vista: pr.vista, parcela: pr.parcela, final: pr.valorRef, material: r.material, metodo: r.metodo, mult: r.mult, acr: r.acr };
   const i = S.orcamentos.findIndex((x) => x.id === o.id);
   if (i >= 0) S.orcamentos[i] = { ...S.orcamentos[i], ...copia }; else S.orcamentos.push(copia);
   await salvar('orcamentos');
@@ -673,7 +707,7 @@ function renderClientesLista() {
         <div style="min-width:0"><div class="nome">${esc(c.nome)}</div>
           <div class="meta">${[c.whats, c.bairro].filter(Boolean).map(esc).join(' · ') || 'Sem contato'}</div>
           ${c.endereco ? `<div class="meta">${esc(c.endereco)}</div>` : ''}
-          ${c.origem || c.obs ? `<div class="meta">${c.origem ? `<span class="selo cobre">${esc(c.origem)}</span> ` : ''}${esc(c.obs || '')}</div>` : ''}
+          ${c.origem || c.obs || c.categoria ? `<div class="meta">${CLASSES[c.categoria] ? `<span class="selo">${CLASSES[c.categoria]}</span> ` : ''}${c.origem ? `<span class="selo cobre">${esc(c.origem)}</span> ` : ''}${esc(c.obs || '')}</div>` : ''}
         </div>
         <span class="selo">${n} orçamento${n === 1 ? '' : 's'}</span>
       </div>
@@ -696,6 +730,7 @@ function formCliente(c) {
       <label class="campo"><span>Como chegou</span><select class="inp" name="origem"><option value="">—</option>${ORIGENS.map((x) => `<option ${c.origem === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
     </div>
     <label class="campo" style="margin-top:10px"><span>Endereço</span><input class="inp" name="endereco" value="${esc(c.endereco)}"></label>
+    <label class="campo"><span>Categoria do cliente</span><select class="inp" name="categoria"><option value="">—</option>${Object.entries(CLASSES).map(([k, n]) => `<option value="${k}" ${c.categoria === k ? 'selected' : ''}>${n} (material × ${num(S.config[`classe${k}mult`])} + ${num(S.config[`classe${k}acr`])}%)</option>`).join('')}</select></label>
     <label class="campo"><span>Observação</span><textarea class="inp" name="obs" placeholder="Ex.: indicação da Maria, quer cozinha em L">${esc(c.obs)}</textarea></label>
     <div class="btns b2"><button class="btn contorno" data-x="cancelar">Cancelar</button><button class="btn primario" data-x="ok">Salvar</button></div>`, (m) => {
     m.addEventListener('click', async (e) => {
@@ -890,6 +925,17 @@ function renderPrecos() {
     </div>
 
     <div class="card">
+      <h3>Categorias de cliente (orçamento detalhado)</h3>
+      <div class="dica" style="margin:-4px 0 10px">Preço = material × multiplicador + acréscimo. O acréscimo é a margem para dar desconto ou pagar o RT do arquiteto.</div>
+      <div class="grade g2">
+        ${cfgCampo('classeAmult', 'Classe A – multiplicador', { suf: '×' })}
+        ${cfgCampo('classeAacr', 'Classe A – acréscimo', { suf: '%' })}
+        ${cfgCampo('classeBmult', 'Classe B – multiplicador', { suf: '×' })}
+        ${cfgCampo('classeBacr', 'Classe B – acréscimo', { suf: '%' })}
+      </div>
+    </div>
+
+    <div class="card">
       <div class="card-cab"><h3>Preço por medida (orçamento rápido)</h3></div>
       <div class="dica" style="margin:-4px 0 10px">Adicione guarda-roupa, closet, painel etc. com unidade m, m² ou unidade.</div>
       ${S.tipos.map((t) => `
@@ -1028,6 +1074,7 @@ document.addEventListener('click', async (e) => {
     case 'orc-vista': S.ui.orcVista = v; renderOrcar(); break;
     case 'orc-filtro': S.ui.orcFiltro = v; renderSalvos(); break;
     case 'modo': d.modo = v; salvarRascunho(); renderEditor(); break;
+    case 'metodo': d.metodo = v; d.mult = ''; d.acr = ''; salvarRascunho(); $('#metodo-box').innerHTML = metodoHTML(d); atualizarTotais(); break;
     case 'item-add': d.itens.push(itemRapido()); salvarRascunho(); renderEditor(); break;
     case 'item-del':
       if (await confirmar(`Remover <b>${esc(d.itens[i].nome)}</b> do orçamento?`, { ok: 'Remover' })) { d.itens.splice(i, 1); if (!d.itens.length) d.itens.push(itemRapido()); salvarRascunho(); renderEditor(); }
@@ -1152,7 +1199,10 @@ document.addEventListener('input', (e) => {
   if (t.closest('#tela-orcar')) {
     if (ds.f) {
       d[ds.f] = t.value;
-      if (ds.f === 'cliente') { const c = S.clientes.find((x) => norm(x.nome) === norm(t.value)); d.clienteId = c ? c.id : null; }
+      if (ds.f === 'cliente') {
+        const c = S.clientes.find((x) => norm(x.nome) === norm(t.value)); d.clienteId = c ? c.id : null;
+        if (c && CLASSES[c.categoria] && d.metodo !== c.categoria && !d.id) { d.metodo = c.categoria; d.mult = ''; d.acr = ''; const mb = $('#metodo-box'); if (mb) mb.innerHTML = metodoHTML(d); }
+      }
     } else if (ds.i != null && ds.k) d.itens[+ds.i][ds.k] = t.value;
     else if (ds.m != null && ds.k) d.mats[+ds.m][ds.k] = t.value;
     else return;
@@ -1209,7 +1259,7 @@ $('#btnInstalar').addEventListener('click', async () => {
 });
 
 /* ======================= início ======================= */
-const VERSAO = '1.3.0';
+const VERSAO = '1.4.0';
 (async function iniciar() {
   await carregar();
   irPara('orcar');
