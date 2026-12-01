@@ -28,6 +28,14 @@ Endereço (depois de ativar o GitHub Pages): **https://weslleydiass.github.io/me
 3. Em **Branch**, escolha **main** e a pasta **/ (root)** → **Save**.
 4. Em 1–2 minutos o endereço `https://weslleydiass.github.io/melis-gestao/` fica no ar.
 
+## Leitura de foto ou projeto com IA (orçamento detalhado)
+
+No orçamento **Detalhado**, abra **"📷 Ler foto ou projeto com IA"**, envie até 4 fotos ou PDFs e toque em **Analisar com IA**. A IA (Claude, da Anthropic) descreve o móvel, estima as medidas, sugere os materiais da sua lista com quantidades e os dias de mão de obra, e lista as dúvidas. Você corrige o que estiver errado (ou pede uma nova análise com as correções) e toca em **"Está certo — usar no orçamento"**.
+
+- Precisa de **internet** e de uma **chave de API da Anthropic** (console.anthropic.com → API Keys, com crédito na conta). Cole a chave em **Preços → Leitura de foto com IA**.
+- A chave fica só no celular (não vai no backup). Cada análise custa alguns centavos de dólar.
+- O resto do app continua funcionando sem internet.
+
 ## Cálculos
 
 - **Rápido:** preço da tabela × medida (mm ÷ 1000 = m; m² = largura × altura) × quantidade + frete. Esse total é o preço no cartão.
@@ -37,6 +45,7 @@ Endereço (depois de ativar o GitHub Pages): **https://weslleydiass.github.io/me
   - À vista = cartão × (1 − desconto à vista%)
   - Lucro à vista = à vista × (1 − imposto%) − custo; comparação com material × 3
 - Parcela = cartão ÷ nº de parcelas (padrão 10x sem juros).
+- Rápido: o preço vale para a altura e profundidade padrão do tipo; se mudar, preço/m × (altura + profundidade) ÷ (altura padrão + profundidade padrão).
 - Calculadora de chapas: área ÷ (2,75 × 1,84 m × 80%) = chapas.
 
 ## Estrutura
@@ -45,6 +54,8 @@ Endereço (depois de ativar o GitHub Pages): **https://weslleydiass.github.io/me
 index.html           tela principal
 css/app.css          visual (cores da marca, fonte Manrope)
 js/app.js            toda a lógica do app
+js/ia.js             leitura de foto/projeto com IA
+js/anthropic-sdk.min.js  biblioteca oficial da Anthropic (empacotada para o navegador)
 js/jspdf.umd.min.js  gerador de PDF (funciona offline)
 fonts/               Manrope
 icons/               ícones 192/512 (normal e maskable)

@@ -24,6 +24,8 @@ const brl = (n) => fmtBRL0.format(Math.round((n || 0) * 100) / 100).replace(/ /
 const num = (n, max = 2) => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: max }).format(n || 0);
 /** Número para exibir dentro de um campo (sem milhar, com vírgula). */
 const numCampo = (n) => (n === '' || n == null) ? '' : (typeof n === 'string' ? n : String(Math.round(n * 10000) / 10000).replace('.', ','));
+/** Preço para campo: sempre com 2 casas (245,50). */
+const precoCampo = (n) => (Math.round(parseNum(n) * 100) / 100).toFixed(2).replace('.', ',');
 const pct = (n) => parseNum(n) / 100;
 const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const dataBR = (iso) => { if (!iso) return ''; const [y, m, d] = iso.slice(0, 10).split('-'); return `${d}/${m}/${y}`; };
@@ -67,9 +69,9 @@ const CHAVES = ['config', 'tipos', 'materiais', 'clientes', 'orcamentos', 'produ
 const PADRAO = {
   config: { margem: 30, taxa: 10, desconto: 8, imposto: 0, dia: 350, parcelas: 10, chapaL: 2750, chapaA: 1840, aproveitamento: 80, validade: 15 },
   tipos: [
-    { id: 't1', nome: 'Cozinha – armário superior', desc: '900 alt × 350 prof, com fundo', unidade: 'm', preco: 1085 },
-    { id: 't2', nome: 'Cozinha – armário inferior só com portas', desc: '750 alt × 550 prof, sem fundo', unidade: 'm', preco: 1411 },
-    { id: 't3', nome: 'Inferior com gaveteiro / gabinete de pia', desc: '', unidade: 'm', preco: 1583 },
+    { id: 't1', nome: 'Cozinha – armário superior', desc: 'Com fundo', unidade: 'm', preco: 1085, altura: 900, prof: 350 },
+    { id: 't2', nome: 'Cozinha – armário inferior só com portas', desc: 'Sem fundo', unidade: 'm', preco: 1411, altura: 750, prof: 550 },
+    { id: 't3', nome: 'Inferior com gaveteiro / gabinete de pia', desc: '', unidade: 'm', preco: 1583, altura: 750, prof: 550 },
   ],
   materiais: [
     { id: 'm1', nome: 'MDF 15 mm branco – interno', unidade: 'chapa', preco: 230, obs: '' },
@@ -89,6 +91,30 @@ const PADRAO = {
   meta: { seq: 0 },
 };
 
+/** Materiais comuns de marcenaria que podem ser adicionados à lista (preço a preencher). */
+const SUGESTOES = [
+  ['MDF 18 mm branco – estrutura de guarda-roupa', 'chapa', ''],
+  ['MDF 25 mm – tampos e prateleiras reforçadas', 'chapa', ''],
+  ['MDF/HDF 3 mm – fundo de gaveta', 'chapa', ''],
+  ['Fita de borda colorida/amadeirada', 'm', 'Para portas e frentes coloridas'],
+  ['Dobradiça comum (sem amortecimento)', 'un', ''],
+  ['Corrediça oculta com amortecimento', 'par', ''],
+  ['Pistão a gás – porta basculante', 'un', 'Armário superior com porta que abre para cima'],
+  ['Perfil puxador de alumínio', 'm', 'Substitui o puxador comum'],
+  ['Kit porta de correr (trilho + roldanas)', 'kit', 'Guarda-roupa de correr'],
+  ['Tubo cabideiro + suportes', 'm', ''],
+  ['Pé regulável / sapata', 'un', 'Base de armário inferior'],
+  ['Suporte de prateleira (pino)', 'un', '4 por prateleira'],
+  ['Suporte para armário aéreo', 'un', 'Fixação na parede'],
+  ['Minifix / cavilha de montagem', 'un', ''],
+  ['Fita LED + fonte', 'm', ''],
+  ['Espelho', 'm²', ''],
+  ['Vidro', 'm²', ''],
+  ['Serviço de corte e fita (terceirizado)', 'chapa', 'Se cortar na loja/fornecedor'],
+  ['Cola de contato, silicone, fita dupla face', 'kit', ''],
+  ['Acessórios (aramado, sapateira, lixeira)', 'un', ''],
+];
+
 const S = { ui: { aba: 'orcar', orcVista: 'editor', orcFiltro: 'todos', busca: '', mes: hoje().slice(0, 7) } };
 const salvar = (k) => DB.set(k, S[k]);
 
@@ -99,7 +125,22 @@ async function carregar() {
     S[k] = v ?? JSON.parse(JSON.stringify(PADRAO[k]));
   }
   S.config = { ...PADRAO.config, ...S.config };
+  migrarTipos();
+  S.iaChave = (await DB.get('iaChave')) || '';
   S.draft = (await DB.get('rascunho')) || novoDraft();
+  (S.draft.itens || []).forEach((it) => {
+    if (it.unidade === 'm' && it.altBase == null) { const t = S.tipos.find((x) => x.id === it.tipoId); if (t) Object.assign(it, dimsTipo(t)); }
+  });
+}
+
+function migrarTipos() {
+  const antigos = { t1: ['900 alt × 350 prof, com fundo', 'Com fundo', 900, 350], t2: ['750 alt × 550 prof, sem fundo', 'Sem fundo', 750, 550], t3: ['', '', 750, 550] };
+  let mudou = false;
+  (S.tipos || []).forEach((t) => {
+    const a = antigos[t.id];
+    if (a && t.altura == null && t.prof == null) { t.altura = a[2]; t.prof = a[3]; if (t.desc === a[0]) t.desc = a[1]; mudou = true; }
+  });
+  if (mudou) salvar('tipos');
 }
 
 /* ======================= constantes ======================= */
@@ -199,7 +240,12 @@ function novoDraft(cliente) {
 }
 function itemRapido(tipo) {
   const t = tipo || S.tipos?.[0] || { id: '', nome: '', unidade: 'm', preco: 0, desc: '' };
-  return { tipoId: t.id, nome: t.nome, desc: t.desc || '', unidade: t.unidade, preco: t.preco, medida: '', medida2: '', qtd: '1' };
+  return { tipoId: t.id, nome: t.nome, desc: t.desc || '', unidade: t.unidade, preco: t.preco, medida: '', medida2: '', qtd: '1', ...dimsTipo(t) };
+}
+/** Altura/profundidade padrão do tipo (base do preço) já preenchidas no item. */
+function dimsTipo(t) {
+  const a = parseNum(t.altura), p = parseNum(t.prof);
+  return { altBase: a, profBase: p, altura: a ? String(a) : '', prof: p ? String(p) : '' };
 }
 let rascTimer;
 function salvarRascunho() { S.draft.sujo = true; clearTimeout(rascTimer); rascTimer = setTimeout(() => DB.set('rascunho', S.draft), 400); }
@@ -211,10 +257,17 @@ function calc(o, cfg = o.cfg || S.config) {
   if (o.modo === 'rapido') {
     r.linhas = (o.itens || []).map((it) => {
       const q = parseNum(it.qtd), preco = parseNum(it.preco);
-      let fator = 1, medida = '';
-      if (it.unidade === 'm') { const mm = parseNum(it.medida); fator = mm / 1000; medida = mm ? `${num(mm, 0)} mm = ${num(fator, 3)} m` : ''; }
+      let fator = 1, medida = '', ajuste = 1, dims = '';
+      if (it.unidade === 'm') {
+        const mm = parseNum(it.medida); fator = mm / 1000; medida = mm ? `${num(mm, 0)} mm = ${num(fator, 3)} m` : '';
+        const ab = parseNum(it.altBase), pb = parseNum(it.profBase);
+        const alt = parseNum(it.altura) || ab, prof = parseNum(it.prof) || pb;
+        if (ab && pb && alt && prof) ajuste = (alt + prof) / (ab + pb);
+        if (alt && prof) dims = `alt. ${num(alt, 0)} × prof. ${num(prof, 0)} mm`;
+      }
       else if (it.unidade === 'm2') { const a = parseNum(it.medida), b = parseNum(it.medida2); fator = (a / 1000) * (b / 1000); medida = a && b ? `${num(a, 0)} × ${num(b, 0)} mm = ${num(fator, 3)} m²` : ''; }
-      return { nome: it.nome, desc: it.desc, unidade: it.unidade, preco, qtd: q, fator, medida, total: preco * fator * q };
+      const precoAj = preco * ajuste;
+      return { nome: it.nome, desc: it.desc, unidade: it.unidade, preco, precoAj, ajuste, dims, qtd: q, fator, medida, total: precoAj * fator * q };
     });
     r.subtotal = r.linhas.reduce((s, l) => s + l.total, 0);
     r.frete = parseNum(o.frete);
@@ -299,6 +352,7 @@ function renderEditor() {
       <button class="btn contorno bloco" data-act="orc-novo">${IC.novo} Novo orçamento</button>
     </div>`;
   atualizarTotais();
+  if (o.modo === 'detalhado') renderIA();
 }
 
 function editorRapido(o) {
@@ -318,12 +372,15 @@ function editorRapido(o) {
           </div>
           ${it.desc ? `<div class="dica" style="margin:-2px 0 8px">${esc(it.desc)}</div>` : ''}
           <div class="grade ${it.unidade === 'm2' ? 'g2' : 'g2'}">
-            ${it.unidade === 'm' ? `<label class="campo"><span>Medida (mm)</span>${campoNum(`data-i="${i}" data-k="medida"`, it.medida, { suf: 'mm', ph: 'Ex.: 2400' })}</label>` : ''}
+            ${it.unidade === 'm' ? `<label class="campo"><span>Comprimento (mm)</span>${campoNum(`data-i="${i}" data-k="medida"`, it.medida, { suf: 'mm', ph: 'Ex.: 2400' })}</label>
+              <label class="campo"><span>Altura (mm)</span>${campoNum(`data-i="${i}" data-k="altura"`, it.altura, { suf: 'mm', ph: it.altBase ? String(it.altBase) : 'Ex.: 900' })}</label>
+              <label class="campo"><span>Profundidade (mm)</span>${campoNum(`data-i="${i}" data-k="prof"`, it.prof, { suf: 'mm', ph: it.profBase ? String(it.profBase) : 'Ex.: 350' })}</label>` : ''}
             ${it.unidade === 'm2' ? `<label class="campo"><span>Largura (mm)</span>${campoNum(`data-i="${i}" data-k="medida"`, it.medida, { suf: 'mm' })}</label>
               <label class="campo"><span>Altura (mm)</span>${campoNum(`data-i="${i}" data-k="medida2"`, it.medida2, { suf: 'mm' })}</label>` : ''}
             <label class="campo"><span>Quantidade</span>${campoNum(`data-i="${i}" data-k="qtd"`, it.qtd, { ph: '1' })}</label>
-            <label class="campo"><span>Preço (R$/${UNID_CURTA[it.unidade]})</span>${campoRS(`data-i="${i}" data-k="preco"`, it.preco)}</label>
+            <label class="campo"><span>Preço tabela (R$/${UNID_CURTA[it.unidade]})</span>${campoRS(`data-i="${i}" data-k="preco"`, it.preco)}</label>
           </div>
+          ${it.unidade === 'm' ? `<div class="dica" id="it-aj-${i}" style="margin-top:6px"></div>` : ''}
           <div class="item-total"><span id="it-med-${i}"></span><b id="it-tot-${i}"></b></div>
           <button class="btn peq perigo" style="margin-top:8px;width:100%" data-act="item-del" data-i="${i}">${IC.lixo} Remover este móvel</button>
         </div>`).join('')}
@@ -334,7 +391,7 @@ function editorRapido(o) {
 
 function editorDetalhado(o) {
   const optMat = S.materiais.map((m) => `<option value="${m.id}">${esc(m.nome)} — ${brl(m.preco)}/${esc(m.unidade)}</option>`).join('');
-  return `
+  return `${iaCardHTML()}
     <div class="card">
       <label class="campo"><span>Descrição do serviço (aparece na proposta)</span>
         <textarea class="inp" data-f="descricao" style="min-height:64px" placeholder="Ex.: Guarda-roupa casal 2,40 m com 3 portas de correr e 4 gavetas">${esc(o.descricao)}</textarea>
@@ -382,6 +439,12 @@ function atualizarTotais() {
       const a = $('#it-med-' + i), b = $('#it-tot-' + i);
       if (a) a.textContent = l.unidade === 'un' ? `${num(l.qtd)} un` : (l.medida ? `${l.medida}${l.qtd !== 1 ? ` × ${num(l.qtd)}` : ''}` : 'Digite a medida');
       if (b) b.textContent = brl(l.total);
+      const aj = $('#it-aj-' + i), it = o.itens[i];
+      if (aj) {
+        if (!(parseNum(it.altBase) && parseNum(it.profBase))) aj.textContent = 'Este tipo não tem altura/profundidade padrão cadastrada (aba Preços), então o preço não é ajustado pelo tamanho.';
+        else if (Math.abs(l.ajuste - 1) < 0.0005) aj.textContent = `Medida padrão (${num(it.altBase, 0)} × ${num(it.profBase, 0)} mm): ${brl(l.preco)}/m`;
+        else aj.innerHTML = `Ajustado pelo tamanho: ${brl(l.preco)} × ${num(l.ajuste, 3)} = <b>${brl(l.precoAj)}/m</b> (padrão ${num(it.altBase, 0)} × ${num(it.profBase, 0)} mm)`;
+      }
     });
   } else {
     o.mats.forEach((m, i) => { const b = $('#mat-tot-' + i); if (b) b.textContent = brl(parseNum(m.qtd) * parseNum(m.preco)); });
@@ -560,7 +623,7 @@ function textoWhats(o) {
   if (o.modo === 'rapido') {
     r.linhas.forEach((l) => {
       const med = l.unidade === 'm' ? `${num(l.fator, 2)} m` : l.unidade === 'm2' ? `${num(l.fator, 2)} m²` : '';
-      L.push(`• ${l.nome}${med ? ` – ${med}` : ''}${l.qtd !== 1 ? ` (x${num(l.qtd)})` : ''}: ${brl(l.total)}`);
+      L.push(`• ${l.nome}${med ? ` – ${med}` : ''}${l.dims ? ` (${l.dims})` : ''}${l.qtd !== 1 ? ` (x${num(l.qtd)})` : ''}: ${brl(l.total)}`);
     });
     if (r.frete) L.push(`• Frete/deslocamento: ${brl(r.frete)}`);
   } else {
@@ -649,7 +712,7 @@ async function gerarPDF(o) {
   if (o.modo === 'rapido') {
     r.linhas.forEach((l) => {
       const med = l.unidade === 'm' ? `${num(l.fator, 3)} m` : l.unidade === 'm2' ? `${num(l.fator, 3)} m²` : '-';
-      linhaTab(l.nome || 'Móvel', l.desc, med, num(l.qtd), brl(l.total));
+      linhaTab(l.nome || 'Móvel', [l.dims, l.desc].filter(Boolean).join(' · '), med, num(l.qtd), brl(l.total));
     });
     if (r.frete) linhaTab('Frete / deslocamento', '', '', '', brl(r.frete));
   } else {
@@ -983,26 +1046,34 @@ function renderPrecos() {
           <div class="grade">
             <label class="campo"><span>Unidade</span><select class="inp" data-tipo="${t.id}" data-k="unidade">${Object.keys(UNID).map((u) => `<option value="${u}" ${t.unidade === u ? 'selected' : ''}>${UNID[u]}</option>`).join('')}</select></label>
             <label class="campo"><span>Preço (R$/${UNID_CURTA[t.unidade]})</span>${campoRS(`data-tipo="${t.id}" data-k="preco"`, t.preco)}</label>
+            ${t.unidade === 'm' ? `<label class="campo"><span>Altura padrão</span>${campoNum(`data-tipo="${t.id}" data-k="altura"`, t.altura ?? '', { suf: 'mm', ph: 'Ex.: 900' })}</label>
+            <label class="campo"><span>Profundidade padrão</span>${campoNum(`data-tipo="${t.id}" data-k="prof"`, t.prof ?? '', { suf: 'mm', ph: 'Ex.: 350' })}</label>` : ''}
           </div>
         </div>`).join('')}
+      <div class="dica" style="margin-bottom:10px">O preço vale para a altura e a profundidade padrão. No orçamento, se mudar o tamanho, o preço por metro muda na proporção de (altura + profundidade). Ex.: superior de 700 × 350 = (700+350) ÷ (900+350) = 0,84 × R$ 1.085 = R$ 911,40/m.</div>
       <button class="btn contorno bloco" data-act="tipo-add">${IC.novo} Adicionar tipo de móvel</button>
     </div>
 
     <div class="card">
       <h3>Materiais (orçamento detalhado)</h3>
+      <div class="dica" style="margin:-4px 0 8px">Altere o preço direto na frente de cada item. Toque no nome para editar ou apagar.</div>
+      <div class="mat-lista">
       ${S.materiais.map((m) => `
-        <div class="edit-linha">
-          <div class="topo-linha">
-            <input class="inp" data-matp="${m.id}" data-k="nome" value="${esc(m.nome)}" placeholder="Material">
-            <button class="btn-x" data-act="matp-del" data-id="${m.id}" aria-label="Apagar">×</button>
-          </div>
-          <div class="grade">
-            <label class="campo"><span>Unidade</span><input class="inp" data-matp="${m.id}" data-k="unidade" value="${esc(m.unidade)}" placeholder="chapa, m, un"></label>
-            <label class="campo"><span>Preço</span>${campoRS(`data-matp="${m.id}" data-k="preco"`, m.preco)}</label>
-          </div>
-          <input class="inp" data-matp="${m.id}" data-k="obs" value="${esc(m.obs)}" placeholder="Observação" style="margin-top:8px;font-size:14px;min-height:44px">
+        <div class="mat-item">
+          <button class="mat-info" data-act="matp-editar" data-id="${m.id}">
+            <span class="mat-nome">${esc(m.nome)}</span>
+            <span class="mat-sub">por ${esc(m.unidade || 'un')}${m.obs ? ' · ' + esc(m.obs) : ''}</span>
+          </button>
+          <div class="prefixo mat-preco"><i>R$</i><input class="inp num ${parseNum(m.preco) ? '' : 'vazio'}" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${esc(parseNum(m.preco) ? precoCampo(m.preco) : '')}" data-matp="${m.id}" data-k="preco" aria-label="Preço de ${esc(m.nome)}"></div>
         </div>`).join('')}
-      <button class="btn contorno bloco" data-act="matp-add">${IC.novo} Adicionar material</button>
+      </div>
+      <button class="btn contorno bloco" data-act="matp-add" style="margin-top:10px">${IC.novo} Adicionar material</button>
+      ${(() => { const falta = SUGESTOES.filter(([n]) => !S.materiais.some((m) => norm(m.nome) === norm(n))); return falta.length ? `
+      <details class="recolhe" style="margin-top:8px">
+        <summary>Sugestões de materiais (${falta.length})</summary>
+        <div class="dica" style="margin-bottom:8px">Materiais comuns em marcenaria que não estão na sua lista. Toque para adicionar e depois digite o preço.</div>
+        <div class="sugestoes">${falta.map(([n, u]) => `<button class="sug" data-act="sug-add" data-n="${esc(n)}">＋ ${esc(n)} <small>/${esc(u)}</small></button>`).join('')}</div>
+      </details>` : ''; })()}
     </div>
 
     <div class="card">
@@ -1015,6 +1086,8 @@ function renderPrecos() {
       <div style="margin-top:10px" id="calc-precos">${calcChapasHTML('precos')}</div>
     </div>
 
+    ${iaConfigHTML()}
+
     <div class="card escuro">
       <h3 style="color:var(--rose)">Backup dos dados</h3>
       <p style="margin:0 0 12px;color:#d8cbc2;font-size:14px">Seus dados ficam só neste aparelho. Faça backup com frequência e guarde o arquivo (Google Drive, WhatsApp, e-mail) para não perder nada se trocar de celular.</p>
@@ -1025,6 +1098,30 @@ function renderPrecos() {
       <div class="dica" style="color:#a8998f;margin-top:10px">${S.meta.ultimoBackup ? 'Último backup: ' + dataBR(S.meta.ultimoBackup) : 'Nenhum backup feito ainda.'}</div>
     </div>
     <div class="dica" style="text-align:center;margin:8px 0 4px">Melis Gestão · v${VERSAO}</div>`;
+}
+
+function formMaterial(m) {
+  const novo = !m; m = m || { nome: '', unidade: 'un', preco: '', obs: '' };
+  abrirModal(`<h3>${novo ? 'Novo material' : 'Editar material'}</h3>
+    <label class="campo"><span>Nome</span><input class="inp" name="nome" value="${esc(m.nome)}" placeholder="Ex.: MDF 18 mm branco"></label>
+    <div class="grade g2">
+      <label class="campo"><span>Unidade</span><input class="inp" name="unidade" list="lista-unid" value="${esc(m.unidade)}" placeholder="chapa, m, un">
+        <datalist id="lista-unid"><option value="chapa"><option value="m"><option value="m²"><option value="un"><option value="par"><option value="kit"></datalist></label>
+      <label class="campo"><span>Preço</span>${campoRS('name="preco"', parseNum(m.preco) ? m.preco : '')}</label>
+    </div>
+    <label class="campo" style="margin-top:10px"><span>Observação</span><input class="inp" name="obs" value="${esc(m.obs)}" placeholder="Ex.: rolo de 20 m = R$ 40"></label>
+    <div class="btns b2" style="margin-top:6px"><button class="btn contorno" data-x="0">Cancelar</button><button class="btn primario" data-x="1">Salvar</button></div>
+    ${novo ? '' : `<button class="btn perigo bloco" style="margin-top:10px" data-act="matp-del" data-id="${m.id}">${IC.lixo} Apagar material</button>`}`, (md) => {
+    md.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-x]'); if (!b) return;
+      if (b.dataset.x === '0') return fecharModal();
+      const v = { nome: $('[name=nome]', md).value.trim(), unidade: $('[name=unidade]', md).value.trim() || 'un', preco: parseNum($('[name=preco]', md).value), obs: $('[name=obs]', md).value.trim() };
+      if (!v.nome) { toast('Digite o nome do material'); return; }
+      if (novo) S.materiais.push({ id: uid(), ...v }); else Object.assign(m, v);
+      await salvar('materiais'); fecharModal(); toast('Material salvo'); renderPrecos();
+    });
+    if (novo) setTimeout(() => $('[name=nome]', md).focus(), 50);
+  });
 }
 
 /* backup */
@@ -1169,10 +1266,22 @@ document.addEventListener('click', async (e) => {
       if (await confirmar(`Apagar o tipo <b>${esc(t.nome)}</b> da tabela?`)) { S.tipos = S.tipos.filter((x) => x.id !== id); await salvar('tipos'); renderPrecos(); }
       break;
     }
-    case 'matp-add': S.materiais.push({ id: uid(), nome: 'Novo material', unidade: 'un', preco: 0, obs: '' }); await salvar('materiais'); renderPrecos(); setTimeout(() => { const ins = $$('[data-matp][data-k="nome"]'); const u = ins[ins.length - 1]; u?.focus(); u?.select(); }, 30); break;
+    case 'matp-add': formMaterial(); break;
+    case 'matp-editar': formMaterial(S.materiais.find((x) => x.id === id)); break;
+    case 'sug-add': {
+      const sg = SUGESTOES.find(([n]) => n === el.dataset.n); if (!sg) break;
+      const novo = { id: uid(), nome: sg[0], unidade: sg[1], preco: 0, obs: sg[2] };
+      S.materiais.push(novo); await salvar('materiais');
+      const aberto = !!$('details.recolhe[open]', $('#tela-precos'));
+      renderPrecos();
+      if (aberto) { const det = $$('#tela-precos details.recolhe').pop(); if (det && det.querySelector('.sugestoes')) det.open = true; }
+      const inp = $(`[data-matp="${novo.id}"][data-k="preco"]`); inp?.scrollIntoView({ block: 'center' }); inp?.focus();
+      toast(`${sg[0]} adicionado — digite o preço`);
+      break;
+    }
     case 'matp-del': {
       const m = S.materiais.find((x) => x.id === id);
-      if (await confirmar(`Apagar <b>${esc(m.nome)}</b> da lista de materiais?`)) { S.materiais = S.materiais.filter((x) => x.id !== id); await salvar('materiais'); renderPrecos(); }
+      if (await confirmar(`Apagar <b>${esc(m.nome)}</b> da lista de materiais?`)) { S.materiais = S.materiais.filter((x) => x.id !== id); await salvar('materiais'); renderPrecos(); toast('Material apagado'); }
       break;
     }
     case 'backup': fazerBackup(); break;
@@ -1199,7 +1308,7 @@ document.addEventListener('change', async (e) => {
   const t = e.target, ds = t.dataset, d = S.draft;
   if (ds.actChange === 'item-tipo') {
     const tp = S.tipos.find((x) => x.id === t.value);
-    if (tp) { const it = d.itens[+ds.i]; Object.assign(it, { tipoId: tp.id, nome: tp.nome, desc: tp.desc || '', unidade: tp.unidade, preco: tp.preco }); }
+    if (tp) { const it = d.itens[+ds.i]; Object.assign(it, { tipoId: tp.id, nome: tp.nome, desc: tp.desc || '', unidade: tp.unidade, preco: tp.preco, ...dimsTipo(tp) }); }
     salvarRascunho(); renderEditor(); return;
   }
   if (ds.actChange === 'mat-add') {
@@ -1216,13 +1325,14 @@ document.addEventListener('change', async (e) => {
   }
   if (ds.tipo) {
     const tp = S.tipos.find((x) => x.id === ds.tipo);
-    tp[ds.k] = ds.k === 'preco' ? parseNum(t.value) : t.value.trim();
+    tp[ds.k] = ['preco', 'altura', 'prof'].includes(ds.k) ? (t.value.trim() === '' && ds.k !== 'preco' ? null : parseNum(t.value)) : t.value.trim();
     await salvar('tipos'); if (ds.k === 'unidade') renderPrecos(); toast('Salvo'); return;
   }
   if (ds.matp) {
     const m = S.materiais.find((x) => x.id === ds.matp);
     m[ds.k] = ds.k === 'preco' ? parseNum(t.value) : t.value.trim();
-    await salvar('materiais'); toast('Salvo'); return;
+    if (ds.k === 'preco') { t.value = m.preco ? precoCampo(m.preco) : ''; t.classList.toggle('vazio', !m.preco); }
+    await salvar('materiais'); toast('Preço salvo'); return;
   }
   if (ds.prod) {
     const p = S.producao.find((x) => x.id === ds.prod);
@@ -1243,7 +1353,7 @@ $('#btnInstalar').addEventListener('click', async () => {
 });
 
 /* ======================= início ======================= */
-const VERSAO = '1.0.0';
+const VERSAO = '1.2.0';
 (async function iniciar() {
   await carregar();
   irPara('orcar');
