@@ -126,6 +126,7 @@ async function carregar() {
   }
   S.config = { ...PADRAO.config, ...S.config };
   migrarTipos();
+  S.iaChave = (await DB.get('iaChave')) || '';
   S.draft = (await DB.get('rascunho')) || novoDraft();
   (S.draft.itens || []).forEach((it) => {
     if (it.unidade === 'm' && it.altBase == null) { const t = S.tipos.find((x) => x.id === it.tipoId); if (t) Object.assign(it, dimsTipo(t)); }
@@ -351,6 +352,7 @@ function renderEditor() {
       <button class="btn contorno bloco" data-act="orc-novo">${IC.novo} Novo orçamento</button>
     </div>`;
   atualizarTotais();
+  if (o.modo === 'detalhado') renderIA();
 }
 
 function editorRapido(o) {
@@ -389,7 +391,7 @@ function editorRapido(o) {
 
 function editorDetalhado(o) {
   const optMat = S.materiais.map((m) => `<option value="${m.id}">${esc(m.nome)} — ${brl(m.preco)}/${esc(m.unidade)}</option>`).join('');
-  return `
+  return `${iaCardHTML()}
     <div class="card">
       <label class="campo"><span>Descrição do serviço (aparece na proposta)</span>
         <textarea class="inp" data-f="descricao" style="min-height:64px" placeholder="Ex.: Guarda-roupa casal 2,40 m com 3 portas de correr e 4 gavetas">${esc(o.descricao)}</textarea>
@@ -1084,6 +1086,8 @@ function renderPrecos() {
       <div style="margin-top:10px" id="calc-precos">${calcChapasHTML('precos')}</div>
     </div>
 
+    ${iaConfigHTML()}
+
     <div class="card escuro">
       <h3 style="color:var(--rose)">Backup dos dados</h3>
       <p style="margin:0 0 12px;color:#d8cbc2;font-size:14px">Seus dados ficam só neste aparelho. Faça backup com frequência e guarde o arquivo (Google Drive, WhatsApp, e-mail) para não perder nada se trocar de celular.</p>
@@ -1349,7 +1353,7 @@ $('#btnInstalar').addEventListener('click', async () => {
 });
 
 /* ======================= início ======================= */
-const VERSAO = '1.1.0';
+const VERSAO = '1.2.0';
 (async function iniciar() {
   await carregar();
   irPara('orcar');
