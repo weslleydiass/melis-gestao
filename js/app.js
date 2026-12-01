@@ -127,6 +127,7 @@ async function carregar() {
   S.config = { ...PADRAO.config, ...S.config };
   migrarTipos();
   S.iaChave = (await DB.get('iaChave')) || '';
+  S.iaGChave = (await DB.get('iaGChave')) || ''; S.iaGModelo = (await DB.get('iaGModelo')) || ''; S.iaProv = (await DB.get('iaProv')) || (S.iaChave ? 'claude' : 'gemini');
   S.draft = (await DB.get('rascunho')) || novoDraft();
   (S.draft.itens || []).forEach((it) => {
     if (it.unidade === 'm' && it.altBase == null) { const t = S.tipos.find((x) => x.id === it.tipoId); if (t) Object.assign(it, dimsTipo(t)); }
@@ -239,6 +240,7 @@ function novoDraft(cliente) {
     prazo: '', validade: '', obs: '', status: 'enviado', sujo: false,
     titulo: '', local: '', acabamento: '', valorFinal: '', pagModo: 'padrao', pagParcelas: [], moveis: [],
     metodo: CLASSES[cliente?.categoria] ? cliente.categoria : 'B', mult: '', acr: '',
+    pecas: [], ferr: [],
   };
 }
 function itemRapido(tipo) {
@@ -357,7 +359,7 @@ function renderEditor() {
       <button class="btn contorno bloco" data-act="orc-novo">${IC.novo} Novo orçamento</button>
     </div>`;
   atualizarTotais();
-  if (o.modo === 'detalhado') renderIA();
+  if (o.modo === 'detalhado') { renderIA(); atualizarPecas(o); }
 }
 
 function editorRapido(o) {
@@ -403,6 +405,7 @@ function editorDetalhado(o) {
         <textarea class="inp" data-f="descricao" style="min-height:64px" placeholder="Ex.: Guarda-roupa casal 2,40 m com 3 portas de correr e 4 gavetas">${esc(o.descricao)}</textarea>
       </label>
     </div>
+    ${pecasCardHTML(o)}
     <div class="card">
       <h3>Materiais</h3>
       ${o.mats.length ? '' : '<div class="dica" style="margin-bottom:10px">Adicione os materiais da sua lista de preços. A quantidade aceita fração (ex.: 0,2 chapa).</div>'}
@@ -1259,7 +1262,7 @@ $('#btnInstalar').addEventListener('click', async () => {
 });
 
 /* ======================= início ======================= */
-const VERSAO = '1.4.0';
+const VERSAO = '1.5.0';
 (async function iniciar() {
   await carregar();
   irPara('orcar');

@@ -369,3 +369,23 @@ details.recolhe.mini > summary { font-size: 14px; color: var(--cobre-escuro); }
 .parcelas-pag { display: grid; gap: 8px; }
 .pp-linha { display: grid; grid-template-columns: minmax(0, 1fr) 92px 44px; gap: 8px; align-items: center; }
 .pp-val { grid-column: 1 / -1; font-size: 13px; color: var(--suave); margin-top: -4px; }
+
+/* lista de peças */
+.pc-grupo { border: 1px solid var(--linha); border-radius: 12px; padding: 10px; margin-bottom: 10px; background: #fff; }
+.pc-grupo-cab { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.pc-grupo-cab .inp { font-weight: 800; color: var(--cobre-escuro); }
+.pc { border-top: 1px dashed var(--linha); padding: 8px 0; display: grid; gap: 6px; }
+.pc-dims { display: grid; grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr) 82px; gap: 6px; align-items: center; }
+.pc-dims > span { text-align: center; color: var(--suave); }
+.pc-ferr .pc-dims { grid-template-columns: 82px minmax(0, 1fr) 44px; }
+.pc-mat { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+.pc-mat:last-child { grid-template-columns: minmax(0, 1fr) 44px; }
+.pc .inp, .pc-ferr .inp { min-height: 44px; padding: 8px 10px; font-size: 15px; }
+.pc .sufixo > .inp, .pc-ferr .sufixo > .inp { padding-right: 34px; }
+.pc-sub { font-weight: 800; font-size: 13px; color: var(--suave); margin: 8px 0 4px; text-transform: uppercase; letter-spacing: .6px; }
+.pc-ferr { display: grid; gap: 6px; padding: 6px 0; border-top: 1px dashed var(--linha); }
+.pc-resumo { background: var(--card); border: 1px solid var(--linha); border-radius: 12px; padding: 12px; }
+.pc-resumo small { font-weight: 600; }
+#pecas-det > summary small { font-weight: 600; font-size: 13px; }
+.grade.g3 .sufixo > .inp { padding-left: 8px; padding-right: 38px; }
+.grade.g3 .sufixo > i { right: 8px; font-size: 13px; }
