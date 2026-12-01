@@ -284,6 +284,7 @@ textarea.inp { min-height: 80px; resize: vertical; }
   background: var(--preto); color: #fff; padding: 12px 18px; border-radius: 12px; z-index: 60; font-weight: 700; font-size: 14.5px;
   box-shadow: 0 8px 24px rgba(0,0,0,.3); max-width: calc(100vw - 32px); text-align: center;
   border-left: 4px solid var(--cobre);
+  pointer-events: none;
 }
 
 details.recolhe > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-weight: 800; }
@@ -312,3 +313,19 @@ details.recolhe[open] > summary::after { content: "－"; }
   .linha-btns .btn:not(.icone) svg { display: none; }
   .linha-btns .btn { font-size: 14px; padding: 0 6px; }
 }
+
+/* lista de materiais (aba Preços) */
+.mat-lista { border: 1px solid var(--linha); border-radius: 12px; background: #fff; overflow: hidden; }
+.mat-item { display: grid; grid-template-columns: minmax(0, 1fr) 118px; gap: 10px; align-items: center; padding: 8px 10px 8px 4px; border-bottom: 1px solid var(--linha); }
+.mat-item:last-child { border-bottom: 0; }
+.mat-info { text-align: left; background: transparent; border: 0; padding: 6px 8px; min-height: 44px; border-radius: 8px; display: flex; flex-direction: column; justify-content: center; cursor: pointer; }
+.mat-info:active { background: var(--areia); }
+.mat-nome { font-weight: 700; font-size: 14.5px; line-height: 1.25; }
+.mat-sub { font-size: 12.5px; color: var(--suave); margin-top: 2px; }
+.mat-preco .inp { min-height: 44px; padding-left: 34px; padding-right: 10px; font-weight: 700; }
+.mat-preco > i { left: 10px; font-size: 13px; }
+.mat-preco .inp.vazio { border-color: var(--rose); background: #fff7f3; }
+.sugestoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.sug { min-height: 44px; border-radius: 22px; border: 1.5px dashed var(--rose); background: #fff; padding: 6px 14px; font-size: 13.5px; font-weight: 700; color: var(--nogueira); text-align: left; }
+.sug small { color: var(--suave); font-weight: 600; }
+.sug:active { background: var(--rose-claro); }

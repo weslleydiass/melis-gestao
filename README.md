@@ -37,6 +37,7 @@ Endereço (depois de ativar o GitHub Pages): **https://weslleydiass.github.io/me
   - À vista = cartão × (1 − desconto à vista%)
   - Lucro à vista = à vista × (1 − imposto%) − custo; comparação com material × 3
 - Parcela = cartão ÷ nº de parcelas (padrão 10x sem juros).
+- Rápido: o preço vale para a altura e profundidade padrão do tipo; se mudar, preço/m × (altura + profundidade) ÷ (altura padrão + profundidade padrão).
 - Calculadora de chapas: área ÷ (2,75 × 1,84 m × 80%) = chapas.
 
 ## Estrutura

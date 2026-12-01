@@ -1,5 +1,5 @@
 /* Service worker do Melis Gestão: guarda o app no aparelho para funcionar sem internet. */
-const CACHE = 'melis-gestao-v1.0.0';
+const CACHE = 'melis-gestao-v1.1.0';
 const ARQUIVOS = [
   './',
   'index.html',
