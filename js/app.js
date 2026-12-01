@@ -67,7 +67,7 @@ const DB = {
 const CHAVES = ['config', 'tipos', 'materiais', 'clientes', 'orcamentos', 'producao', 'financeiro', 'meta'];
 
 const PADRAO = {
-  config: { margem: 30, taxa: 10, desconto: 8, imposto: 0, dia: 350, parcelas: 10, chapaL: 2750, chapaA: 1840, aproveitamento: 80, validade: 15 },
+  config: { margem: 30, taxa: 10, desconto: 8, imposto: 0, dia: 350, parcelas: 10, chapaL: 2750, chapaA: 1840, aproveitamento: 80, validade: 15, classeAmult: 3.2, classeAacr: 10, classeBmult: 3, classeBacr: 0 },
   tipos: [
     { id: 't1', nome: 'Cozinha – armário superior', desc: 'Com fundo', unidade: 'm', preco: 1085, altura: 900, prof: 350 },
     { id: 't2', nome: 'Cozinha – armário inferior só com portas', desc: 'Sem fundo', unidade: 'm', preco: 1411, altura: 750, prof: 550 },
@@ -150,6 +150,7 @@ const ORIGENS = ['Instagram', 'Indicação', 'WhatsApp', 'Google', 'Passou na lo
 const UNID = { m: 'm (metro linear)', m2: 'm² (área)', un: 'unidade' };
 const UNID_CURTA = { m: 'm', m2: 'm²', un: 'un' };
 const CONTATO = { whats: '(16) 92000-5771', insta: '@melisplanejados_', cidade: 'Ribeirão Preto/SP', frase: 'Seu projeto, do seu jeito!' };
+const CLASSES = { A: 'Classe A', B: 'Classe B' };
 const STATUS = { enviado: 'Enviado', aprovado: 'Aprovado', perdido: 'Perdido' };
 
 /* ======================= ícones ======================= */
@@ -236,6 +237,8 @@ function novoDraft(cliente) {
     itens: [itemRapido()], frete: '',
     descricao: '', mats: [], dias: '', desloc: '', despesas: '',
     prazo: '', validade: '', obs: '', status: 'enviado', sujo: false,
+    titulo: '', local: '', acabamento: '', valorFinal: '', pagModo: 'padrao', pagParcelas: [], moveis: [],
+    metodo: CLASSES[cliente?.categoria] ? cliente.categoria : 'B', mult: '', acr: '',
   };
 }
 function itemRapido(tipo) {
@@ -282,7 +285,15 @@ function calc(o, cfg = o.cfg || S.config) {
     const taxa = pct(cfg.taxa), imp = pct(cfg.imposto), margem = pct(cfg.margem);
     const div = 1 - taxa - imp;
     r.divisorInvalido = div <= 0;
-    r.cartao = div > 0 ? (r.custo * (1 + margem)) / div : 0;
+    r.formula = div > 0 ? (r.custo * (1 + margem)) / div : 0;
+    r.metodo = CLASSES[o.metodo] ? o.metodo : 'formula';
+    if (r.metodo !== 'formula') {
+      const c = cfg.classeAmult != null ? cfg : { ...PADRAO.config, ...cfg };
+      r.mult = String(o.mult ?? '').trim() !== '' ? parseNum(o.mult) : parseNum(c[`classe${r.metodo}mult`]);
+      r.acr = String(o.acr ?? '').trim() !== '' ? parseNum(o.acr) : parseNum(c[`classe${r.metodo}acr`]);
+      r.materialMult = r.material * r.mult;
+      r.cartao = r.materialMult * (1 + r.acr / 100);
+    } else r.cartao = r.formula;
     r.taxaValor = r.cartao * taxa;
     r.impostoValor = r.cartao * imp;
     r.lucroCartao = r.cartao * (1 - taxa - imp) - r.custo;
@@ -334,14 +345,8 @@ function renderEditor() {
     <div class="destaque" id="destaque"></div>
     ${o.modo === 'detalhado' ? '<div class="card" id="resumo-det"></div>' : ''}
 
-    <div class="card">
-      <h3>Proposta</h3>
-      <div class="grade g2">
-        <label class="campo"><span>Prazo de entrega</span><input class="inp" data-f="prazo" value="${esc(o.prazo)}" placeholder="Ex.: 30 dias úteis"></label>
-        <label class="campo"><span>Validade (dias)</span>${campoNum('data-f="validade"', o.validade, { ph: String(S.config.validade || 15) })}</label>
-      </div>
-      <label class="campo" style="margin-top:10px"><span>Observações</span><textarea class="inp" data-f="obs" placeholder="Ex.: Inclui instalação. Não inclui pedra/granito nem pontos elétricos.">${esc(o.obs)}</textarea></label>
-    </div>
+    ${o.modo === 'detalhado' ? moveisPropostaHTML(o) : ''}
+    ${propostaCardHTML(o)}
 
     <div class="btns">
       <button class="btn primario bloco" data-act="orc-salvar">${IC.salvar} Salvar orçamento</button>
@@ -382,6 +387,7 @@ function editorRapido(o) {
           </div>
           ${it.unidade === 'm' ? `<div class="dica" id="it-aj-${i}" style="margin-top:6px"></div>` : ''}
           <div class="item-total"><span id="it-med-${i}"></span><b id="it-tot-${i}"></b></div>
+          ${itemPropostaHTML(it, i)}
           <button class="btn peq perigo" style="margin-top:8px;width:100%" data-act="item-del" data-i="${i}">${IC.lixo} Remover este móvel</button>
         </div>`).join('')}
       <button class="btn contorno bloco" data-act="item-add">${IC.novo} Adicionar móvel</button>
@@ -421,6 +427,7 @@ function editorDetalhado(o) {
         ${calcChapasHTML('det')}
       </details>
     </div>
+    <div class="card" id="metodo-box">${metodoHTML(o)}</div>
     <div class="card">
       <h3>Mão de obra e despesas</h3>
       <div class="grade g2">
@@ -430,6 +437,24 @@ function editorDetalhado(o) {
         <label class="campo"><span>Outras despesas</span>${campoRS('data-f="despesas"', o.despesas)}</label>
       </div>
     </div>`;
+}
+
+function metodoHTML(o) {
+  const m = CLASSES[o.metodo] ? o.metodo : 'formula';
+  const c = S.config;
+  return `<h3>Categoria do cliente e preço</h3>
+    <div class="seg">
+      <button data-act="metodo" data-v="A" class="${m === 'A' ? 'ativo' : ''}">Classe A</button>
+      <button data-act="metodo" data-v="B" class="${m === 'B' ? 'ativo' : ''}">Classe B</button>
+      <button data-act="metodo" data-v="formula" class="${m === 'formula' ? 'ativo' : ''}">Custo + margem</button>
+    </div>
+    ${m === 'formula' ? `<div class="dica">Preço = custo (material + seus dias + deslocamento + despesas) × (1 + margem ${num(c.margem)}%) ÷ (1 − taxa ${num(c.taxa)}% − imposto ${num(c.imposto)}%).</div>` : `
+    <div class="grade g2">
+      <label class="campo"><span>Multiplicador do material</span>${campoNum('data-f="mult"', o.mult, { suf: '×', ph: num(c[`classe${m}mult`]) })}</label>
+      <label class="campo"><span>Acréscimo (desconto/RT)</span>${campoNum('data-f="acr"', o.acr, { suf: '%', ph: num(c[`classe${m}acr`]) })}</label>
+    </div>
+    <div class="calc-res" id="metodo-prev" style="margin-top:10px"></div>
+    <div class="dica" style="margin-top:6px">Padrão da ${CLASSES[m]}: material × ${num(c[`classe${m}mult`])} + ${num(c[`classe${m}acr`])}% (muda na aba Preços). O acréscimo é a sua margem para dar desconto ou pagar o RT do arquiteto.</div>`}`;
 }
 
 function atualizarTotais() {
@@ -448,9 +473,13 @@ function atualizarTotais() {
     });
   } else {
     o.mats.forEach((m, i) => { const b = $('#mat-tot-' + i); if (b) b.textContent = brl(parseNum(m.qtd) * parseNum(m.preco)); });
+    const mp = $('#metodo-prev');
+    if (mp && r.metodo !== 'formula') mp.innerHTML = `Material ${brl(r.material)} × ${num(r.mult)} = ${brl(r.materialMult)}${r.acr ? `<br>+ ${num(r.acr)}% = <b>${brl(r.cartao)}</b>` : ` → <b>${brl(r.cartao)}</b>`}`;
   }
   const dest = $('#destaque');
-  if (dest) dest.innerHTML = `
+  const dh = destaqueHTML(o, r);
+  if (dest && dh) dest.innerHTML = dh;
+  else if (dest) dest.innerHTML = `
     <div class="lbl">No cartão · ${r.parcelas}x sem juros</div>
     <div class="parcela">${r.parcelas}x ${brl(r.parcela)}</div>
     <div class="tot">Total no cartão: ${brl(r.cartao)}</div>
@@ -467,24 +496,27 @@ function atualizarTotais() {
       ${L('Deslocamento', brl(r.desloc))}
       ${L('Outras despesas', brl(r.despesas))}
       ${L('Custo total', brl(r.custo), 'forte')}
-      ${L(`Margem ${num(S.config.margem)}% + taxa ${num(S.config.taxa)}%${parseNum(S.config.imposto) ? ` + imposto ${num(S.config.imposto)}%` : ''}`, brl(r.cartao - r.custo))}
-      ${L('Preço no cartão', brl(r.cartao), 'forte')}
+      ${r.metodo === 'formula' ? L(`Margem ${num(S.config.margem)}% + taxa ${num(S.config.taxa)}%${parseNum(S.config.imposto) ? ` + imposto ${num(S.config.imposto)}%` : ''}`, brl(r.cartao - r.custo))
+        : `${L(`${CLASSES[r.metodo]}: material × ${num(r.mult)}`, brl(r.materialMult))}${r.acr ? L(`+ ${num(r.acr)}% (desconto/RT)`, brl(r.cartao - r.materialMult)) : ''}`}
+      ${L('Preço (cheio / no cartão)', brl(r.cartao), 'forte')}
       ${L('Lucro se pagar à vista', `<span class="${r.lucroVista >= 0 ? 'pos' : 'neg'}">${brl(r.lucroVista)}</span>`, 'forte')}
       ${L('Lucro se pagar no cartão', brl(r.lucroCartao))}
       ${L('Você recebe à vista (seus dias + lucro)', brl(r.recebeVista))}
+      ${(() => { const p = proposta(o); if (!p.fechado && !p.pers) return ''; const lf = p.valorRef * (1 - pct(S.config.imposto)) - r.custo; return L(`Lucro com o valor da proposta (${brl(p.valorRef)})`, `<span class="${lf >= 0 ? 'pos' : 'neg'}">${brl(lf)}</span>`, 'forte'); })()}
       ${r.divisorInvalido ? '<div class="dica" style="color:var(--vermelho)">Taxa + imposto chegam a 100% — ajuste na aba Preços.</div>' : ''}
-      <div class="comparativo">
+      ${r.metodo !== 'formula' ? `<div class="comparativo">Pela fórmula custo + margem daria <b>${brl(r.formula)}</b> no cartão. A ${CLASSES[r.metodo]} fica <b>${brl(Math.abs(r.cartao - r.formula))} ${r.cartao >= r.formula ? 'acima' : 'abaixo'}</b>.</div>` : `<div class="comparativo">
         <b>Comparação com o método antigo (material × 3)</b><br>
         Material × 3 = <b>${brl(r.antigo)}</b><br>
         Novo preço à vista = <b>${brl(r.vista)}</b><br>
         ${r.material > 0 ? (r.difAntigo >= 0 ? `O novo cálculo fica <b>${brl(r.difAntigo)} acima</b> do método antigo.` : `O novo cálculo fica <b>${brl(-r.difAntigo)} abaixo</b> do método antigo.`) : 'Adicione materiais para comparar.'}
-      </div>`;
+      </div>`}`;
   }
   const info = $('#cli-info');
   if (info) {
     const cli = S.clientes.find((c) => c.id === o.clienteId);
     info.textContent = cli ? `Cliente cadastrado${cli.whats ? ' · ' + cli.whats : ''}${cli.bairro ? ' · ' + cli.bairro : ''}` : (o.cliente.trim() ? 'Cliente novo — será cadastrado ao salvar.' : '');
   }
+  atualizarProposta(o);
 }
 
 /* calculadora de chapas */
@@ -522,15 +554,16 @@ function renderSalvos() {
       ${['todos', 'enviado', 'aprovado', 'perdido'].map((s) => `<button data-act="orc-filtro" data-v="${s}" class="${f === s ? 'ativo' : ''}">${s === 'todos' ? 'Todos' : STATUS[s]} (${cont(s)})</button>`).join('')}
     </div>
     ${lista.length ? lista.map((o) => {
-      const r = calc(o);
+      const p = proposta(o);
       return `<div class="reg">
         <div class="reg-cab">
           <div><div class="nome">${esc(o.cliente || 'Sem cliente')}</div>
             <div class="meta">nº ${numOrc(o.numero)} · ${dataBR(o.data)} · ${o.modo === 'rapido' ? 'Rápido' : 'Detalhado'}</div></div>
-          <div style="text-align:right"><div class="valor">${brl(r.vista)}</div><div class="meta">à vista</div></div>
+          <div style="text-align:right"><div class="valor">${brl(p.valorRef)}</div><div class="meta">${p.pers ? (p.fechado ? 'valor fechado' : 'valor final') : 'à vista'}</div></div>
         </div>
         <div class="meta" style="margin-top:6px">${esc(resumoOrc(o))}</div>
-        <div class="meta">Cartão: ${r.parcelas}x ${brl(r.parcela)} (${brl(r.cartao)})</div>
+        ${o.modo === 'detalhado' ? (() => { const r = p.r; return `<div class="meta">${r.metodo === 'formula' ? 'Custo + margem' : `<span class="selo cobre">${CLASSES[r.metodo]}</span> material ${brl(r.material)} × ${num(r.mult)}${r.acr ? ` + ${num(r.acr)}%` : ''}`}</div>`; })() : ''}
+        <div class="meta">${p.pers ? p.pagamento.map((x) => `${num(x.pct)}% ${esc(x.nome.toLowerCase())}`).join(' + ') : `Cartão: ${p.parcelas}x ${brl(p.parcela)} (${brl(p.cartao)})`}</div>
         <div class="status-seg">
           ${Object.keys(STATUS).map((s) => `<button class="${s} ${o.status === s ? 'on' : ''}" data-act="orc-status" data-id="${o.id}" data-v="${s}">${STATUS[s]}</button>`).join('')}
         </div>
@@ -563,17 +596,19 @@ async function salvarOrcamento() {
     }
   }
   if (!o.id) { o.id = uid(); S.meta.seq = (S.meta.seq || 0) + 1; o.numero = S.meta.seq; o.data = hoje(); await salvar('meta'); }
-  const cfg = { margem: S.config.margem, taxa: S.config.taxa, desconto: S.config.desconto, imposto: S.config.imposto, dia: S.config.dia, parcelas: S.config.parcelas };
+  const cfg = { margem: S.config.margem, taxa: S.config.taxa, desconto: S.config.desconto, imposto: S.config.imposto, dia: S.config.dia, parcelas: S.config.parcelas,
+    classeAmult: S.config.classeAmult, classeAacr: S.config.classeAacr, classeBmult: S.config.classeBmult, classeBacr: S.config.classeBacr };
   const copia = JSON.parse(JSON.stringify({ ...o, cfg, sujo: undefined, atualizado: new Date().toISOString() }));
   const r = calc(copia);
-  copia.totais = { cartao: r.cartao, vista: r.vista, parcela: r.parcela };
+  const pr = proposta(copia);
+  copia.totais = { cartao: pr.cartao, vista: pr.vista, parcela: pr.parcela, final: pr.valorRef, material: r.material, metodo: r.metodo, mult: r.mult, acr: r.acr };
   const i = S.orcamentos.findIndex((x) => x.id === o.id);
   if (i >= 0) S.orcamentos[i] = { ...S.orcamentos[i], ...copia }; else S.orcamentos.push(copia);
   await salvar('orcamentos');
   o.sujo = false; await DB.set('rascunho', o);
   // mantém produção sincronizada se já aprovado
   const p = S.producao.find((x) => x.orcId === o.id);
-  if (p) { p.cliente = o.cliente; p.titulo = resumoOrc(o); p.valor = r.vista; await salvar('producao'); }
+  if (p) { p.cliente = o.cliente; p.titulo = resumoOrc(o); p.valor = pr.valorRef; await salvar('producao'); }
   toast(`Orçamento nº ${numOrc(o.numero)} salvo`);
   renderOrcar();
   return copia;
@@ -589,58 +624,35 @@ async function mudarStatus(id, st) {
   renderOrcar();
 }
 async function aprovar(o) {
-  const r = calc(o);
-  if (!S.producao.some((p) => p.orcId === o.id)) {
-    S.producao.push({ id: uid(), orcId: o.id, numero: o.numero, titulo: resumoOrc(o), cliente: o.cliente, clienteId: o.clienteId, etapa: 0, entrega: '', nota: '', valor: r.vista, criado: new Date().toISOString() });
+  const p = proposta(o);
+  if (!S.producao.some((x) => x.orcId === o.id)) {
+    S.producao.push({ id: uid(), orcId: o.id, numero: o.numero, titulo: resumoOrc(o), cliente: o.cliente, clienteId: o.clienteId, etapa: 0, entrega: '', nota: '', valor: p.valorRef, criado: new Date().toISOString() });
     await salvar('producao');
     toast('Aprovado! Enviado para a Produção');
   }
   // oferece lançar o valor a receber
   if (S.financeiro.some((f) => f.orcId === o.id)) return;
+  const lanc = (valor, desc) => S.financeiro.push({ id: uid(), tipo: 'entrada', desc, valor: Math.round(valor * 100) / 100, data: hoje(), categoria: 'Cliente', pago: false, orcId: o.id });
+  const base = `Orçamento nº ${numOrc(o.numero)} – ${o.cliente || 'Cliente'}`;
   abrirModal(`<h3>Lançar no Financeiro?</h3>
     <p class="msg">Registrar o valor do orçamento nº ${numOrc(o.numero)} (${esc(o.cliente || 'sem cliente')}) como <b>a receber</b>:</p>
     <div class="btns">
-      <button class="btn primario" data-v="vista">À vista: ${brl(r.vista)}</button>
-      <button class="btn escuro" data-v="cartao">Cartão: ${brl(r.cartao)}</button>
+      ${p.pers ? `<button class="btn primario" data-v="parcelas">${p.pagamento.length} parcelas (${p.pagamento.map((x) => num(x.pct) + '%').join(' / ')}) = ${brl(p.total)}</button>
+        <button class="btn escuro" data-v="total">Valor total: ${brl(p.total)}</button>`
+      : `<button class="btn primario" data-v="vista">À vista: ${brl(p.vista)}</button>
+        <button class="btn escuro" data-v="cartao">Cartão: ${brl(p.cartao)}</button>`}
       <button class="btn contorno" data-v="">Agora não</button>
     </div>`, (m) => m.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-v]'); if (!b) return;
     fecharModal();
-    if (!b.dataset.v) return;
-    S.financeiro.push({ id: uid(), tipo: 'entrada', desc: `Orçamento nº ${numOrc(o.numero)} – ${o.cliente || 'Cliente'}`, valor: Math.round((b.dataset.v === 'vista' ? r.vista : r.cartao) * 100) / 100, data: hoje(), categoria: 'Cliente', pago: false, orcId: o.id });
+    const v = b.dataset.v; if (!v) return;
+    if (v === 'parcelas') p.pagamento.forEach((x) => lanc(x.valor, `${base} – ${x.nome} (${num(x.pct)}%)`));
+    else lanc(v === 'vista' ? p.vista : v === 'cartao' ? p.cartao : p.total, base);
     await salvar('financeiro');
-    toast('Lançado como a receber');
+    toast(v === 'parcelas' ? `${p.pagamento.length} parcelas lançadas a receber` : 'Lançado como a receber');
   }));
 }
 
-/* texto para WhatsApp */
-function textoWhats(o) {
-  const r = calc(o);
-  const L = [];
-  L.push('*Melis Móveis Planejados*');
-  L.push(`Orçamento${o.numero ? ' nº ' + numOrc(o.numero) : ''}${o.cliente ? ' – ' + o.cliente : ''}`);
-  L.push('');
-  if (o.modo === 'rapido') {
-    r.linhas.forEach((l) => {
-      const med = l.unidade === 'm' ? `${num(l.fator, 2)} m` : l.unidade === 'm2' ? `${num(l.fator, 2)} m²` : '';
-      L.push(`• ${l.nome}${med ? ` – ${med}` : ''}${l.dims ? ` (${l.dims})` : ''}${l.qtd !== 1 ? ` (x${num(l.qtd)})` : ''}: ${brl(l.total)}`);
-    });
-    if (r.frete) L.push(`• Frete/deslocamento: ${brl(r.frete)}`);
-  } else {
-    L.push(`• ${o.descricao || 'Projeto de móveis planejados sob medida'}`);
-  }
-  L.push('');
-  L.push(`💳 *Cartão:* ${r.parcelas}x de ${brl(r.parcela)} sem juros (total ${brl(r.cartao)})`);
-  L.push(`💰 *À vista (PIX/dinheiro):* ${brl(r.vista)} (${num(r.descontoPct)}% de desconto)`);
-  L.push('');
-  if (o.prazo) L.push(`Prazo de entrega: ${o.prazo}`);
-  L.push(`Validade da proposta: ${parseNum(o.validade) || S.config.validade || 15} dias`);
-  if (o.obs) L.push(`Obs.: ${o.obs}`);
-  L.push('');
-  L.push(`✨ ${CONTATO.frase}`);
-  L.push(`Instagram: ${CONTATO.insta}`);
-  return L.join('\n');
-}
 async function copiarTexto(t) {
   try { await navigator.clipboard.writeText(t); }
   catch (e) {
@@ -658,128 +670,6 @@ function carregarJsPDF() {
     const s = document.createElement('script'); s.src = 'js/jspdf.umd.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s);
   });
   return jspdfPromise;
-}
-async function gerarPDF(o) {
-  try { await carregarJsPDF(); } catch (e) { toast('Não foi possível carregar o gerador de PDF'); return; }
-  const { jsPDF } = window.jspdf;
-  const r = calc(o);
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  const W = 210, M = 15, PRETO = [20, 18, 17], COBRE = [184, 115, 82], ROSE = [217, 162, 138], AREIA = [236, 224, 210], CINZA = [110, 98, 90];
-  const cor = (c) => doc.setTextColor(...c);
-  const fonte = (estilo, tam) => { doc.setFont('helvetica', estilo); doc.setFontSize(tam); };
-  const cli = S.clientes.find((c) => c.id === o.clienteId);
-
-  // cabeçalho
-  doc.setFillColor(...PRETO); doc.rect(0, 0, W, 40, 'F');
-  doc.setFillColor(36, 31, 28); doc.roundedRect(M, 10, 20, 20, 3, 3, 'F');
-  fonte('bold', 20); cor(COBRE); doc.text('M', M + 10, 23.5, { align: 'center' });
-  fonte('bold', 20); cor([255, 255, 255]); doc.text('Melis', M + 26, 20);
-  fonte('bold', 8.5); cor(ROSE); doc.text('MÓVEIS PLANEJADOS', M + 26, 27, { charSpace: 0.8 });
-  fonte('bold', 8); doc.text('PROPOSTA COMERCIAL', W - M, 16, { align: 'right', charSpace: 0.5 });
-  fonte('bold', 14); cor([255, 255, 255]); doc.text(o.numero ? `Nº ${numOrc(o.numero)}` : 'Orçamento', W - M, 23.5, { align: 'right' });
-  fonte('normal', 9); cor([210, 200, 192]); doc.text(dataBR(o.data || hoje()), W - M, 30, { align: 'right' });
-
-  let y = 52;
-  fonte('bold', 8); cor(COBRE); doc.text('CLIENTE', M, y, { charSpace: 0.5 });
-  y += 6; fonte('bold', 13); cor(PRETO); doc.text(o.cliente || '—', M, y);
-  const metaCli = [cli?.endereco, cli?.bairro, cli?.whats ? 'WhatsApp ' + cli.whats : ''].filter(Boolean).join('  ·  ');
-  if (metaCli) { y += 5.5; fonte('normal', 9.5); cor(CINZA); doc.text(doc.splitTextToSize(metaCli, W - 2 * M), M, y); }
-  y += 10;
-
-  // tabela de itens
-  const cols = { desc: M + 3, med: 120, qtd: 157, val: W - M - 3 };
-  const novaPagina = () => { doc.addPage(); y = 20; };
-  doc.setFillColor(...AREIA); doc.rect(M, y, W - 2 * M, 9, 'F');
-  fonte('bold', 8.5); cor([91, 58, 41]);
-  doc.text('DESCRIÇÃO', cols.desc, y + 6); doc.text('MEDIDA', cols.med, y + 6); doc.text('QTD', cols.qtd, y + 6, { align: 'center' }); doc.text('VALOR', cols.val, y + 6, { align: 'right' });
-  y += 9;
-  const linhaTab = (titulo, sub, med, qtd, val) => {
-    fonte('bold', 10);
-    const t = doc.splitTextToSize(titulo, 98);
-    fonte('normal', 8.5);
-    const s = sub ? doc.splitTextToSize(sub, 98) : [];
-    const h = Math.max(10, 5 + t.length * 4.6 + s.length * 3.8 + 2);
-    if (y + h > 250) novaPagina();
-    fonte('bold', 10); cor(PRETO); doc.text(t, cols.desc, y + 6);
-    if (s.length) { fonte('normal', 8.5); cor(CINZA); doc.text(s, cols.desc, y + 6 + t.length * 4.6); }
-    fonte('normal', 9.5); cor(PRETO);
-    if (med) doc.text(med, cols.med, y + 6);
-    if (qtd) doc.text(qtd, cols.qtd, y + 6, { align: 'center' });
-    fonte('bold', 10); doc.text(val, cols.val, y + 6, { align: 'right' });
-    y += h;
-    doc.setDrawColor(...AREIA); doc.setLineWidth(0.3); doc.line(M, y, W - M, y);
-  };
-  if (o.modo === 'rapido') {
-    r.linhas.forEach((l) => {
-      const med = l.unidade === 'm' ? `${num(l.fator, 3)} m` : l.unidade === 'm2' ? `${num(l.fator, 3)} m²` : '-';
-      linhaTab(l.nome || 'Móvel', [l.dims, l.desc].filter(Boolean).join(' · '), med, num(l.qtd), brl(l.total));
-    });
-    if (r.frete) linhaTab('Frete / deslocamento', '', '', '', brl(r.frete));
-  } else {
-    linhaTab(o.descricao || 'Projeto de móveis planejados sob medida', 'Material, fabricação e instalação', '-', '1', brl(r.cartao));
-  }
-  y += 8;
-
-  // caixas de pagamento
-  if (y + 32 > 250) novaPagina();
-  const bw = (W - 2 * M - 5) / 2;
-  doc.setFillColor(...PRETO); doc.roundedRect(M, y, bw, 28, 3, 3, 'F');
-  fonte('bold', 7.5); cor(ROSE); doc.text(`NO CARTÃO · ${r.parcelas}X SEM JUROS`, M + 5, y + 7, { charSpace: 0.4 });
-  fonte('bold', 16); cor([255, 255, 255]); doc.text(`${r.parcelas}x ${brl(r.parcela)}`, M + 5, y + 16);
-  fonte('normal', 8.5); cor([210, 200, 192]); doc.text(`Total ${brl(r.cartao)}`, M + 5, y + 23);
-  doc.setFillColor(...COBRE); doc.roundedRect(M + bw + 5, y, bw, 28, 3, 3, 'F');
-  fonte('bold', 7.5); cor([255, 255, 255]); doc.text('À VISTA · PIX OU DINHEIRO', M + bw + 10, y + 7, { charSpace: 0.4 });
-  fonte('bold', 16); doc.text(brl(r.vista), M + bw + 10, y + 16);
-  fonte('normal', 8.5); doc.text(`${num(r.descontoPct)}% de desconto`, M + bw + 10, y + 23);
-  y += 38;
-
-  const secao = (tit, linhas) => {
-    fonte('normal', 9.5);
-    const txt = doc.splitTextToSize(linhas.join('\n'), W - 2 * M);
-    if (y + 8 + txt.length * 4.6 > 252) novaPagina();
-    fonte('bold', 8); cor(COBRE); doc.text(tit, M, y, { charSpace: 0.5 });
-    y += 5.5; fonte('normal', 9.5); cor(PRETO); doc.text(txt, M, y);
-    y += txt.length * 4.4 + 6;
-  };
-  secao('FORMAS DE PAGAMENTO', [
-    `- Cartão de crédito: em até ${r.parcelas}x de ${brl(r.parcela)} sem juros (total ${brl(r.cartao)}).`,
-    `- À vista no PIX ou dinheiro: ${brl(r.vista)}, com ${num(r.descontoPct)}% de desconto.`,
-  ]);
-  const validade = parseNum(o.validade) || S.config.validade || 15;
-  secao('PRAZO E VALIDADE', [
-    o.prazo ? `Prazo de entrega: ${o.prazo}.` : 'Prazo de entrega: a combinar na aprovação do projeto.',
-    `Proposta válida por ${validade} dias a partir de ${dataBR(o.data || hoje())}.`,
-  ]);
-  if (o.obs) secao('OBSERVAÇÕES', [o.obs]);
-
-  // rodapé em todas as páginas
-  const total = doc.getNumberOfPages();
-  for (let p = 1; p <= total; p++) {
-    doc.setPage(p);
-    doc.setFillColor(...PRETO); doc.rect(0, 270, W, 27, 'F');
-    doc.setFillColor(...COBRE); doc.rect(0, 270, W, 1.2, 'F');
-    fonte('bolditalic', 13); cor(COBRE); doc.text(CONTATO.frase, W / 2, 280, { align: 'center' });
-    fonte('normal', 9); cor([235, 228, 222]);
-    doc.text(`WhatsApp ${CONTATO.whats}   ·   Instagram ${CONTATO.insta}   ·   ${CONTATO.cidade}`, W / 2, 288, { align: 'center' });
-    fonte('bold', 8); cor(ROSE); doc.text('Melis Móveis Planejados', W / 2, 293.5, { align: 'center' });
-  }
-
-  const nomeArq = `Proposta-Melis-${o.numero ? numOrc(o.numero) : 'rascunho'}${o.cliente ? '-' + norm(o.cliente).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : ''}.pdf`;
-  const blob = doc.output('blob');
-  const arquivo = new File([blob], nomeArq, { type: 'application/pdf' });
-  const podeCompartilhar = !!(navigator.canShare && navigator.canShare({ files: [arquivo] }));
-  abrirModal(`<h3>PDF da proposta pronto</h3>
-    <p class="msg" style="font-size:14.5px">${esc(nomeArq)}</p>
-    <div class="btns">
-      ${podeCompartilhar ? `<button class="btn verde" data-p="share">${IC.compart} Enviar (WhatsApp, e-mail…)</button>` : ''}
-      <button class="btn primario" data-p="baixar">${IC.baixar} Baixar PDF</button>
-      <button class="btn contorno" data-p="fechar">Fechar</button>
-    </div>`, (m) => m.addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-p]'); if (!b) return;
-    if (b.dataset.p === 'share') { try { await navigator.share({ files: [arquivo], title: 'Proposta Melis Móveis Planejados' }); } catch (err) {} }
-    else if (b.dataset.p === 'baixar') baixarBlob(blob, nomeArq);
-    fecharModal();
-  }));
 }
 function baixarBlob(blob, nome) {
   const url = URL.createObjectURL(blob);
@@ -817,7 +707,7 @@ function renderClientesLista() {
         <div style="min-width:0"><div class="nome">${esc(c.nome)}</div>
           <div class="meta">${[c.whats, c.bairro].filter(Boolean).map(esc).join(' · ') || 'Sem contato'}</div>
           ${c.endereco ? `<div class="meta">${esc(c.endereco)}</div>` : ''}
-          ${c.origem || c.obs ? `<div class="meta">${c.origem ? `<span class="selo cobre">${esc(c.origem)}</span> ` : ''}${esc(c.obs || '')}</div>` : ''}
+          ${c.origem || c.obs || c.categoria ? `<div class="meta">${CLASSES[c.categoria] ? `<span class="selo">${CLASSES[c.categoria]}</span> ` : ''}${c.origem ? `<span class="selo cobre">${esc(c.origem)}</span> ` : ''}${esc(c.obs || '')}</div>` : ''}
         </div>
         <span class="selo">${n} orçamento${n === 1 ? '' : 's'}</span>
       </div>
@@ -840,6 +730,7 @@ function formCliente(c) {
       <label class="campo"><span>Como chegou</span><select class="inp" name="origem"><option value="">—</option>${ORIGENS.map((x) => `<option ${c.origem === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
     </div>
     <label class="campo" style="margin-top:10px"><span>Endereço</span><input class="inp" name="endereco" value="${esc(c.endereco)}"></label>
+    <label class="campo"><span>Categoria do cliente</span><select class="inp" name="categoria"><option value="">—</option>${Object.entries(CLASSES).map(([k, n]) => `<option value="${k}" ${c.categoria === k ? 'selected' : ''}>${n} (material × ${num(S.config[`classe${k}mult`])} + ${num(S.config[`classe${k}acr`])}%)</option>`).join('')}</select></label>
     <label class="campo"><span>Observação</span><textarea class="inp" name="obs" placeholder="Ex.: indicação da Maria, quer cozinha em L">${esc(c.obs)}</textarea></label>
     <div class="btns b2"><button class="btn contorno" data-x="cancelar">Cancelar</button><button class="btn primario" data-x="ok">Salvar</button></div>`, (m) => {
     m.addEventListener('click', async (e) => {
@@ -1034,6 +925,17 @@ function renderPrecos() {
     </div>
 
     <div class="card">
+      <h3>Categorias de cliente (orçamento detalhado)</h3>
+      <div class="dica" style="margin:-4px 0 10px">Preço = material × multiplicador + acréscimo. O acréscimo é a margem para dar desconto ou pagar o RT do arquiteto.</div>
+      <div class="grade g2">
+        ${cfgCampo('classeAmult', 'Classe A – multiplicador', { suf: '×' })}
+        ${cfgCampo('classeAacr', 'Classe A – acréscimo', { suf: '%' })}
+        ${cfgCampo('classeBmult', 'Classe B – multiplicador', { suf: '×' })}
+        ${cfgCampo('classeBacr', 'Classe B – acréscimo', { suf: '%' })}
+      </div>
+    </div>
+
+    <div class="card">
       <div class="card-cab"><h3>Preço por medida (orçamento rápido)</h3></div>
       <div class="dica" style="margin:-4px 0 10px">Adicione guarda-roupa, closet, painel etc. com unidade m, m² ou unidade.</div>
       ${S.tipos.map((t) => `
@@ -1172,6 +1074,7 @@ document.addEventListener('click', async (e) => {
     case 'orc-vista': S.ui.orcVista = v; renderOrcar(); break;
     case 'orc-filtro': S.ui.orcFiltro = v; renderSalvos(); break;
     case 'modo': d.modo = v; salvarRascunho(); renderEditor(); break;
+    case 'metodo': d.metodo = v; d.mult = ''; d.acr = ''; salvarRascunho(); $('#metodo-box').innerHTML = metodoHTML(d); atualizarTotais(); break;
     case 'item-add': d.itens.push(itemRapido()); salvarRascunho(); renderEditor(); break;
     case 'item-del':
       if (await confirmar(`Remover <b>${esc(d.itens[i].nome)}</b> do orçamento?`, { ok: 'Remover' })) { d.itens.splice(i, 1); if (!d.itens.length) d.itens.push(itemRapido()); salvarRascunho(); renderEditor(); }
@@ -1296,7 +1199,10 @@ document.addEventListener('input', (e) => {
   if (t.closest('#tela-orcar')) {
     if (ds.f) {
       d[ds.f] = t.value;
-      if (ds.f === 'cliente') { const c = S.clientes.find((x) => norm(x.nome) === norm(t.value)); d.clienteId = c ? c.id : null; }
+      if (ds.f === 'cliente') {
+        const c = S.clientes.find((x) => norm(x.nome) === norm(t.value)); d.clienteId = c ? c.id : null;
+        if (c && CLASSES[c.categoria] && d.metodo !== c.categoria && !d.id) { d.metodo = c.categoria; d.mult = ''; d.acr = ''; const mb = $('#metodo-box'); if (mb) mb.innerHTML = metodoHTML(d); }
+      }
     } else if (ds.i != null && ds.k) d.itens[+ds.i][ds.k] = t.value;
     else if (ds.m != null && ds.k) d.mats[+ds.m][ds.k] = t.value;
     else return;
@@ -1353,7 +1259,7 @@ $('#btnInstalar').addEventListener('click', async () => {
 });
 
 /* ======================= início ======================= */
-const VERSAO = '1.2.0';
+const VERSAO = '1.4.0';
 (async function iniciar() {
   await carregar();
   irPara('orcar');

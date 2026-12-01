@@ -28,6 +28,15 @@ Endereço (depois de ativar o GitHub Pages): **https://weslleydiass.github.io/me
 3. Em **Branch**, escolha **main** e a pasta **/ (root)** → **Save**.
 4. Em 1–2 minutos o endereço `https://weslleydiass.github.io/melis-gestao/` fica no ar.
 
+## Proposta em PDF (modelo Melis)
+
+O PDF da proposta segue o modelo da Melis: logo no topo, fontes DejaVu Sans/Serif, um móvel por linha com foto, descrição, medidas e valor, resumo por móvel, condições de pagamento e definições para a contratação.
+
+- **Rápido:** cada móvel tem "Foto, cor e descrição na proposta".
+- **Detalhado:** em "Móveis da proposta" você cadastra cada móvel (foto, medidas, cor, descrição, valor estimado opcional). A análise da IA já cria o móvel com a foto.
+- **Valor final fechado (opcional):** se preencher, o app divide esse valor entre os móveis na proporção dos valores estimados (ou igualmente) e arredonda para dezenas.
+- **Pagamento:** "Cartão / à vista" (10x e desconto à vista) ou "Parcelas" personalizadas (ex.: 60% entrada, 20% na entrega, 20% na finalização). Ao aprovar, as parcelas podem ser lançadas como "a receber" no Financeiro.
+
 ## Leitura de foto ou projeto com IA (orçamento detalhado)
 
 No orçamento **Detalhado**, abra **"📷 Ler foto ou projeto com IA"**, envie até 4 fotos ou PDFs e toque em **Analisar com IA**. A IA (Claude, da Anthropic) descreve o móvel, estima as medidas, sugere os materiais da sua lista com quantidades e os dias de mão de obra, e lista as dúvidas. Você corrige o que estiver errado (ou pede uma nova análise com as correções) e toca em **"Está certo — usar no orçamento"**.
@@ -35,6 +44,14 @@ No orçamento **Detalhado**, abra **"📷 Ler foto ou projeto com IA"**, envie a
 - Precisa de **internet** e de uma **chave de API da Anthropic** (console.anthropic.com → API Keys, com crédito na conta). Cole a chave em **Preços → Leitura de foto com IA**.
 - A chave fica só no celular (não vai no backup). Cada análise custa alguns centavos de dólar.
 - O resto do app continua funcionando sem internet.
+
+## Categoria do cliente (orçamento detalhado)
+
+- **Classe A** (cliente que paga mais): material × 3,2 + 10% (padrão).
+- **Classe B** (cliente mais sensível a preço): material × 3 (padrão, o método de sempre).
+- **Custo + margem:** a fórmula com dias de trabalho, margem e taxa da maquininha.
+
+O acréscimo % é a margem para dar desconto ou pagar o RT do arquiteto. Os padrões ficam em **Preços → Categorias de cliente**, e cada orçamento pode mudar o multiplicador e o acréscimo. A categoria fica no cadastro do cliente e é puxada para o orçamento. O orçamento salvo guarda o material, o multiplicador e o acréscimo usados.
 
 ## Cálculos
 
@@ -54,10 +71,11 @@ No orçamento **Detalhado**, abra **"📷 Ler foto ou projeto com IA"**, envie a
 index.html           tela principal
 css/app.css          visual (cores da marca, fonte Manrope)
 js/app.js            toda a lógica do app
+js/proposta.js       proposta: valores por móvel, pagamento, WhatsApp e PDF
 js/ia.js             leitura de foto/projeto com IA
 js/anthropic-sdk.min.js  biblioteca oficial da Anthropic (empacotada para o navegador)
 js/jspdf.umd.min.js  gerador de PDF (funciona offline)
-fonts/               Manrope
+fonts/               Manrope (app) e fonts/pdf/ DejaVu (PDF, licença em fonts/pdf/LICENSE-DejaVu.txt)
 icons/               ícones 192/512 (normal e maskable)
 manifest.json        dados de instalação (nome, ícones, cores)
 sw.js                service worker (modo offline)

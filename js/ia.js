@@ -220,6 +220,14 @@ async function usarAnaliseIA() {
   d.mats = substituir ? novos : d.mats.concat(novos);
   d.descricao = $('#ia-descricao')?.value?.trim() || r.descricao;
   d.dias = numCampo(parseNum($('#ia-dias')?.value ?? r.dias_trabalho));
+  // vira também um móvel da proposta (com a primeira foto)
+  d.moveis = d.moveis || [];
+  if (!d.moveis.some((m) => norm(m.nome) === norm(r.tipo_movel))) {
+    const img = IA.arquivos.find((x) => x.tipo === 'imagem');
+    let foto = ''; try { if (img) foto = await reduzirParaFoto(img.preview); } catch (e) {}
+    const md = r.medidas, mm = (v) => num(v / 1000, 2);
+    d.moveis.push({ nome: r.tipo_movel, medidas: md.largura_mm ? `${mm(md.largura_mm)} × ${mm(md.altura_mm)} × ${mm(md.profundidade_mm)} m` : '', cor: '', desc: d.descricao, foto, valor: '' });
+  }
   salvarRascunho(); renderEditor();
   const semPreco = novos.filter((m) => m.preco === '').length;
   toast(semPreco ? `Pronto! ${semPreco} item(ns) novo(s) sem preço — preencha` : 'Pronto! Confira os valores e salve');
