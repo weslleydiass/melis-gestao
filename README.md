@@ -37,11 +37,21 @@ O PDF da proposta segue o modelo da Melis: logo no topo, fontes DejaVu Sans/Seri
 - **Valor final fechado (opcional):** se preencher, o app divide esse valor entre os móveis na proporção dos valores estimados (ou igualmente) e arredonda para dezenas.
 - **Pagamento:** "Cartão / à vista" (10x e desconto à vista) ou "Parcelas" personalizadas (ex.: 60% entrada, 20% na entrega, 20% na finalização). Ao aprovar, as parcelas podem ser lançadas como "a receber" no Financeiro.
 
+## Lista de peças e ferragens (orçamento detalhado)
+
+Em **"Lista de peças e ferragens"** você lista cada peça de cada móvel (comprimento × largura em mm, quantidade, chapa, cor e fita de borda) e as ferragens. O app soma a área por material e cor, calcula as chapas (com o aproveitamento configurado), a fita (+10% de perda) e as ferragens, e mostra o total em R$. Botões:
+- **Usar no orçamento:** troca os materiais do orçamento pelos calculados da lista.
+- **PDF da lista para conferir:** lista por móvel e resumo de material, para uso interno ou para a oficina.
+
+A leitura com IA também monta essa lista a partir da foto ou do projeto.
+
 ## Leitura de foto ou projeto com IA (orçamento detalhado)
 
 No orçamento **Detalhado**, abra **"📷 Ler foto ou projeto com IA"**, envie até 4 fotos ou PDFs e toque em **Analisar com IA**. A IA (Claude, da Anthropic) descreve o móvel, estima as medidas, sugere os materiais da sua lista com quantidades e os dias de mão de obra, e lista as dúvidas. Você corrige o que estiver errado (ou pede uma nova análise com as correções) e toca em **"Está certo — usar no orçamento"**.
 
-- Precisa de **internet** e de uma **chave de API da Anthropic** (console.anthropic.com → API Keys, com crédito na conta). Cole a chave em **Preços → Leitura de foto com IA**.
+- Precisa de **internet** e de uma chave de API, cadastrada em **Preços → Leitura de foto com IA**:
+  - **Google Gemini (grátis, com limite diário):** chave criada em aistudio.google.com → "Get API key". O modelo padrão é `gemini-3.5-flash` e pode ser trocado na mesma tela.
+  - **Claude (pago por uso):** chave criada em console.anthropic.com → API Keys.
 - A chave fica só no celular (não vai no backup). Cada análise custa alguns centavos de dólar.
 - O resto do app continua funcionando sem internet.
 
@@ -72,7 +82,8 @@ index.html           tela principal
 css/app.css          visual (cores da marca, fonte Manrope)
 js/app.js            toda a lógica do app
 js/proposta.js       proposta: valores por móvel, pagamento, WhatsApp e PDF
-js/ia.js             leitura de foto/projeto com IA
+js/pecas.js          lista de peças, chapas, fita e ferragens
+js/ia.js             leitura de foto/projeto com IA (Gemini ou Claude)
 js/anthropic-sdk.min.js  biblioteca oficial da Anthropic (empacotada para o navegador)
 js/jspdf.umd.min.js  gerador de PDF (funciona offline)
 fonts/               Manrope (app) e fonts/pdf/ DejaVu (PDF, licença em fonts/pdf/LICENSE-DejaVu.txt)
