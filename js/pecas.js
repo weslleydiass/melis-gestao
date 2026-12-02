@@ -141,7 +141,7 @@ function materiaisDasPecas(o) {
 }
 
 /* ---------- eventos ---------- */
-document.addEventListener('toggle', (e) => { if (e.target.id === 'pecas-det') S.ui.pecasAberto = e.target.open; }, true);
+document.addEventListener('toggle', (e) => { if (e.target.id === 'pecas-det') S.ui.pecasAberto = e.target.open; if (e.target.id === 'mats-det') S.ui.matsAberto = e.target.open; }, true);
 document.addEventListener('input', (e) => {
   const t = e.target, ds = t.dataset, d = S.draft;
   if (ds.pc != null && ds.k && t.tagName !== 'SELECT') { d.pecas[+ds.pc][ds.k] = t.value; salvarRascunho(); atualizarPecas(d); }

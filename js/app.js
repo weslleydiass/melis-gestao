@@ -67,7 +67,7 @@ const DB = {
 const CHAVES = ['config', 'tipos', 'materiais', 'clientes', 'orcamentos', 'producao', 'financeiro', 'meta'];
 
 const PADRAO = {
-  config: { margem: 30, taxa: 10, desconto: 8, imposto: 0, dia: 350, parcelas: 10, chapaL: 2750, chapaA: 1840, aproveitamento: 80, validade: 15, classeAmult: 3.2, classeAacr: 10, classeBmult: 3, classeBacr: 0 },
+  config: { margem: 30, taxa: 10, desconto: 8, imposto: 0, dia: 350, parcelas: 10, chapaL: 2750, chapaA: 1840, aproveitamento: 80, validade: 15, classeAmult: 4, classeAacr: 10, classeBmult: 3, classeBacr: 10 },
   tipos: [
     { id: 't1', nome: 'Cozinha – armário superior', desc: 'Com fundo', unidade: 'm', preco: 1085, altura: 900, prof: 350 },
     { id: 't2', nome: 'Cozinha – armário inferior só com portas', desc: 'Sem fundo', unidade: 'm', preco: 1411, altura: 750, prof: 550 },
@@ -125,6 +125,10 @@ async function carregar() {
     S[k] = v ?? JSON.parse(JSON.stringify(PADRAO[k]));
   }
   S.config = { ...PADRAO.config, ...S.config };
+  // v1.6: novos padrões das classes (A = ×4 +10%, B = ×3 +10%) se ainda estiverem nos padrões antigos
+  if (S.config.classeAmult === 3.2 && S.config.classeAacr === 10 && S.config.classeBmult === 3 && S.config.classeBacr === 0) {
+    Object.assign(S.config, { classeAmult: 4, classeAacr: 10, classeBmult: 3, classeBacr: 10 }); salvar('config');
+  }
   migrarTipos();
   S.iaChave = (await DB.get('iaChave')) || '';
   S.iaGChave = (await DB.get('iaGChave')) || ''; S.iaGModelo = (await DB.get('iaGModelo')) || ''; S.iaProv = (await DB.get('iaProv')) || (S.iaChave ? 'claude' : 'gemini');
@@ -233,7 +237,7 @@ function render() {
    ===================================================================== */
 function novoDraft(cliente) {
   return {
-    id: null, numero: null, modo: 'rapido',
+    id: null, numero: null, modo: 'detalhado', entrada: 'manual', armarios: [],
     cliente: cliente?.nome || '', clienteId: cliente?.id || null,
     itens: [itemRapido()], frete: '',
     descricao: '', mats: [], dias: '', desloc: '', despesas: '',
@@ -338,9 +342,10 @@ function renderEditor() {
     </div>
 
     <div class="seg">
-      <button data-act="modo" data-v="rapido" class="${o.modo === 'rapido' ? 'ativo' : ''}">Rápido (por medida)</button>
-      <button data-act="modo" data-v="detalhado" class="${o.modo === 'detalhado' ? 'ativo' : ''}">Detalhado</button>
+      <button data-act="modo" data-v="manual" class="${o.modo === 'detalhado' && o.entrada !== 'foto' ? 'ativo' : ''}">Manual</button>
+      <button data-act="modo" data-v="foto" class="${o.modo === 'detalhado' && o.entrada === 'foto' ? 'ativo' : ''}">📷 Automático por foto</button>
     </div>
+    ${o.modo === 'rapido' ? '<div class="dica" style="margin:-4px 0 12px">Este orçamento foi feito no modelo antigo (preço por metro). Ele continua valendo; para refazer pelo material, toque em Manual.</div>' : ''}
 
     ${o.modo === 'rapido' ? editorRapido(o) : editorDetalhado(o)}
 
@@ -399,16 +404,17 @@ function editorRapido(o) {
 
 function editorDetalhado(o) {
   const optMat = S.materiais.map((m) => `<option value="${m.id}">${esc(m.nome)} — ${brl(m.preco)}/${esc(m.unidade)}</option>`).join('');
-  return `${iaCardHTML()}
+  return `${o.entrada === 'foto' ? iaCardHTML(true) : ''}
+    ${armariosCardHTML(o)}
     <div class="card">
       <label class="campo"><span>Descrição do serviço (aparece na proposta)</span>
         <textarea class="inp" data-f="descricao" style="min-height:64px" placeholder="Ex.: Guarda-roupa casal 2,40 m com 3 portas de correr e 4 gavetas">${esc(o.descricao)}</textarea>
       </label>
     </div>
     ${pecasCardHTML(o)}
-    <div class="card">
-      <h3>Materiais</h3>
-      ${o.mats.length ? '' : '<div class="dica" style="margin-bottom:10px">Adicione os materiais da sua lista de preços. A quantidade aceita fração (ex.: 0,2 chapa).</div>'}
+    <div class="card"><details class="recolhe" ${S.ui.matsAberto ? 'open' : ''} id="mats-det">
+      <summary>Materiais do orçamento (${o.mats.length})</summary>
+      ${o.mats.length ? '<div class="dica" style="margin-bottom:10px">Calculados pela lista de peças. Pode ajustar ou somar itens avulsos.</div>' : '<div class="dica" style="margin-bottom:10px">Cadastre os armários e toque em Calcular, ou adicione materiais da lista de preços.</div>'}
       ${o.mats.map((m, i) => `
         <div class="mat-linha">
           <div class="item-topo" style="margin-bottom:8px">
@@ -429,7 +435,7 @@ function editorDetalhado(o) {
         <summary>Calculadora de chapas</summary>
         ${calcChapasHTML('det')}
       </details>
-    </div>
+    </details></div>
     <div class="card" id="metodo-box">${metodoHTML(o)}</div>
     <div class="card">
       <h3>Mão de obra e despesas</h3>
@@ -939,27 +945,6 @@ function renderPrecos() {
     </div>
 
     <div class="card">
-      <div class="card-cab"><h3>Preço por medida (orçamento rápido)</h3></div>
-      <div class="dica" style="margin:-4px 0 10px">Adicione guarda-roupa, closet, painel etc. com unidade m, m² ou unidade.</div>
-      ${S.tipos.map((t) => `
-        <div class="edit-linha">
-          <div class="topo-linha">
-            <input class="inp" data-tipo="${t.id}" data-k="nome" value="${esc(t.nome)}" placeholder="Nome do móvel">
-            <button class="btn-x" data-act="tipo-del" data-id="${t.id}" aria-label="Apagar">×</button>
-          </div>
-          <input class="inp" data-tipo="${t.id}" data-k="desc" value="${esc(t.desc)}" placeholder="Detalhes (ex.: 900 alt × 350 prof)" style="margin-bottom:8px;font-size:14px;min-height:44px">
-          <div class="grade">
-            <label class="campo"><span>Unidade</span><select class="inp" data-tipo="${t.id}" data-k="unidade">${Object.keys(UNID).map((u) => `<option value="${u}" ${t.unidade === u ? 'selected' : ''}>${UNID[u]}</option>`).join('')}</select></label>
-            <label class="campo"><span>Preço (R$/${UNID_CURTA[t.unidade]})</span>${campoRS(`data-tipo="${t.id}" data-k="preco"`, t.preco)}</label>
-            ${t.unidade === 'm' ? `<label class="campo"><span>Altura padrão</span>${campoNum(`data-tipo="${t.id}" data-k="altura"`, t.altura ?? '', { suf: 'mm', ph: 'Ex.: 900' })}</label>
-            <label class="campo"><span>Profundidade padrão</span>${campoNum(`data-tipo="${t.id}" data-k="prof"`, t.prof ?? '', { suf: 'mm', ph: 'Ex.: 350' })}</label>` : ''}
-          </div>
-        </div>`).join('')}
-      <div class="dica" style="margin-bottom:10px">O preço vale para a altura e a profundidade padrão. No orçamento, se mudar o tamanho, o preço por metro muda na proporção de (altura + profundidade). Ex.: superior de 700 × 350 = (700+350) ÷ (900+350) = 0,84 × R$ 1.085 = R$ 911,40/m.</div>
-      <button class="btn contorno bloco" data-act="tipo-add">${IC.novo} Adicionar tipo de móvel</button>
-    </div>
-
-    <div class="card">
       <h3>Materiais (orçamento detalhado)</h3>
       <div class="dica" style="margin:-4px 0 8px">Altere o preço direto na frente de cada item. Toque no nome para editar ou apagar.</div>
       <div class="mat-lista">
@@ -1076,7 +1061,7 @@ document.addEventListener('click', async (e) => {
     /* orçar */
     case 'orc-vista': S.ui.orcVista = v; renderOrcar(); break;
     case 'orc-filtro': S.ui.orcFiltro = v; renderSalvos(); break;
-    case 'modo': d.modo = v; salvarRascunho(); renderEditor(); break;
+    case 'modo': d.modo = 'detalhado'; d.entrada = v === 'foto' ? 'foto' : 'manual'; d.armarios = d.armarios || []; salvarRascunho(); renderEditor(); break;
     case 'metodo': d.metodo = v; d.mult = ''; d.acr = ''; salvarRascunho(); $('#metodo-box').innerHTML = metodoHTML(d); atualizarTotais(); break;
     case 'item-add': d.itens.push(itemRapido()); salvarRascunho(); renderEditor(); break;
     case 'item-del':
@@ -1262,7 +1247,7 @@ $('#btnInstalar').addEventListener('click', async () => {
 });
 
 /* ======================= início ======================= */
-const VERSAO = '1.5.0';
+const VERSAO = '1.6.0';
 (async function iniciar() {
   await carregar();
   irPara('orcar');

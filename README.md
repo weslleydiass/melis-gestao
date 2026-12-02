@@ -28,6 +28,14 @@ Endereço (depois de ativar o GitHub Pages): **https://weslleydiass.github.io/me
 3. Em **Branch**, escolha **main** e a pasta **/ (root)** → **Save**.
 4. Em 1–2 minutos o endereço `https://weslleydiass.github.io/melis-gestao/` fica no ar.
 
+## Orçamento: Manual ou Automático por foto (v1.6)
+
+Ao abrir **Orçar**, escolha:
+- **Manual:** em "Armários" adicione cada armário (superior, inferior, gaveteiro, torre, guarda-roupa ou nicho) com comprimento × altura × profundidade em mm, portas (giro, basculante ou correr), gavetas, prateleiras, divisórias, fundo, rodapé e puxador. Marque **porta colorida** (informe a cor) ou **porta branca**. A caixa interna é sempre **Branco TX**, a não ser que marque **"Caixa interna colorida"**. Toque em **Calcular peças e preço**: o app lista todas as peças (laterais, piso, tampo ou travessas, divisórias, prateleiras, fundo 6 mm, rodapé, frentes de gaveta, portas), as dobradiças (por altura da porta), os pistões das basculantes, as corrediças, os puxadores e o kit de parafusos, e mostra abaixo o total de material e o preço.
+- **📷 Automático por foto:** envie a foto ou o projeto; a IA identifica os armários e as medidas, o app gera a mesma lista de peças e já dá o valor final. Confira as medidas nos armários e toque de novo em Calcular se mudar algo.
+
+Regras de montagem usadas: chapa de 15 mm; superior com fundo 6 mm; inferior e gaveteiro com 2 travessas em vez de tampo e rodapé de 100 mm na cor da porta; gavetas do balcão em uma coluna ao lado das portas; no guarda-roupa, gavetas internas brancas. Itens que não estão na aba Preços (ex.: pistão) aparecem com R$ 0 e um aviso para cadastrar.
+
 ## Proposta em PDF (modelo Melis)
 
 O PDF da proposta segue o modelo da Melis: logo no topo, fontes DejaVu Sans/Serif, um móvel por linha com foto, descrição, medidas e valor, resumo por móvel, condições de pagamento e definições para a contratação.
@@ -57,22 +65,21 @@ No orçamento **Detalhado**, abra **"📷 Ler foto ou projeto com IA"**, envie a
 
 ## Categoria do cliente (orçamento detalhado)
 
-- **Classe A** (cliente que paga mais): material × 3,2 + 10% (padrão).
-- **Classe B** (cliente mais sensível a preço): material × 3 (padrão, o método de sempre).
+- **Classe A** (cliente que paga mais): material × 4 + 10% (padrão).
+- **Classe B** (cliente mais sensível a preço): material × 3 + 10% (padrão).
 - **Custo + margem:** a fórmula com dias de trabalho, margem e taxa da maquininha.
 
 O acréscimo % é a margem para dar desconto ou pagar o RT do arquiteto. Os padrões ficam em **Preços → Categorias de cliente**, e cada orçamento pode mudar o multiplicador e o acréscimo. A categoria fica no cadastro do cliente e é puxada para o orçamento. O orçamento salvo guarda o material, o multiplicador e o acréscimo usados.
 
 ## Cálculos
 
-- **Rápido:** preço da tabela × medida (mm ÷ 1000 = m; m² = largura × altura) × quantidade + frete. Esse total é o preço no cartão.
+- **Preço pelo material:** cartão = material × multiplicador da classe × (1 + acréscimo%). Não há mais preço por metro/m² (orçamentos rápidos antigos continuam abrindo como estavam).
 - **Detalhado:**
   - Custo = material + (dias × valor do dia) + deslocamento + despesas
   - Cartão = custo × (1 + margem%) ÷ (1 − taxa maquininha% − imposto%)
   - À vista = cartão × (1 − desconto à vista%)
   - Lucro à vista = à vista × (1 − imposto%) − custo; comparação com material × 3
 - Parcela = cartão ÷ nº de parcelas (padrão 10x sem juros).
-- Rápido: o preço vale para a altura e profundidade padrão do tipo; se mudar, preço/m × (altura + profundidade) ÷ (altura padrão + profundidade padrão).
 - Calculadora de chapas: área ÷ (2,75 × 1,84 m × 80%) = chapas.
 
 ## Estrutura
