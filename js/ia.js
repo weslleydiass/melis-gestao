@@ -72,7 +72,7 @@ async function adicionarArquivosIA(lista) {
 const ESQUEMA_IA = {
   type: 'object',
   additionalProperties: false,
-  required: ['tipo_movel', 'descricao', 'medidas', 'itens_identificados', 'materiais', 'pecas', 'ferragens', 'dias_trabalho', 'duvidas'],
+  required: ['tipo_movel', 'descricao', 'medidas', 'itens_identificados', 'armarios', 'materiais', 'pecas', 'ferragens', 'dias_trabalho', 'duvidas'],
   properties: {
     tipo_movel: { type: 'string', description: 'Ex.: Guarda-roupa casal, Cozinha em L, Painel de TV' },
     descricao: { type: 'string', description: 'Descrição do móvel para a proposta ao cliente, em português, 2 a 5 frases, sem preços' },
@@ -97,6 +97,25 @@ const ESQUEMA_IA = {
           material_id: { type: 'string', description: 'id do material da lista de preços, ou "novo" se não houver na lista' },
           nome: { type: 'string' }, quantidade: { type: 'number' }, unidade: { type: 'string' },
           motivo: { type: 'string', description: 'Conta curta de onde veio a quantidade' },
+        },
+      },
+    },
+    armarios: {
+      type: 'array', description: 'Cada armário/módulo do projeto, para o app montar as peças pelas regras da marcenaria',
+      items: {
+        type: 'object', additionalProperties: false,
+        required: ['nome', 'tipo', 'comprimento_mm', 'altura_mm', 'profundidade_mm', 'quantidade', 'portas', 'tipo_porta', 'porta_branca', 'cor_porta', 'caixa_colorida', 'gavetas', 'prateleiras', 'divisorias', 'fundo', 'rodape', 'puxador'],
+        properties: {
+          nome: { type: 'string', description: 'Ex.: Cozinha – superior sobre a pia' },
+          tipo: { type: 'string', enum: ['superior', 'inferior', 'gaveteiro', 'torre', 'guardaroupa', 'nicho'] },
+          comprimento_mm: { type: 'number' }, altura_mm: { type: 'number' }, profundidade_mm: { type: 'number' },
+          quantidade: { type: 'integer', description: 'Módulos iguais' },
+          portas: { type: 'integer' }, tipo_porta: { type: 'string', enum: ['giro', 'basculante', 'correr'] },
+          porta_branca: { type: 'boolean' }, cor_porta: { type: 'string', description: 'Cor das portas e frentes; "Cor a definir" se não der para ver' },
+          caixa_colorida: { type: 'boolean', description: 'false (caixa interna branca) a não ser que o marceneiro diga o contrário' },
+          gavetas: { type: 'integer' }, prateleiras: { type: 'integer' }, divisorias: { type: 'integer' },
+          fundo: { type: 'boolean' }, rodape: { type: 'boolean' },
+          puxador: { type: 'string', enum: ['comum', 'cava', 'perfil'] },
         },
       },
     },
@@ -138,10 +157,11 @@ Seu trabalho:
 1. Descrever o móvel: tipo, módulos, portas (de abrir, de correr ou basculantes), gavetas, prateleiras, nichos, cabideiros, cores/acabamentos visíveis.
 2. Informar as medidas gerais em milímetros. Use as medidas que o marceneiro informar. Se não houver, estime pela imagem (altura de bancada, portas, pessoas e objetos ajudam) e marque "estimadas": true.
 3. Listar os materiais com quantidades, usando de preferência os itens da lista de preços abaixo (pelo id). Não informe preços.
-4. Montar a lista de corte ("pecas"): cada peça de MDF de cada móvel (laterais, base, tampo, prateleiras, divisórias, portas, frentes de gaveta, caixas de gaveta, fundos, rodapé, tamponamentos), com comprimento × largura em mm, quantidade, material_id da chapa, cor e fita de borda.
-   Fita: código com quantos lados levam fita — L = lado longo, C = lado curto (ex.: "1L" só a frente; "2L2C" todos os lados; "" sem fita). Fundos de 6 mm não levam fita.
-   Nenhuma peça pode ser maior que a chapa: divida em módulos quando o móvel for mais alto.
-   Liste também as ferragens ("ferragens") de cada móvel, usando os ids da lista quando houver.
+4. Descrever cada armário/módulo em "armarios" (tipo, medidas externas em mm, portas e tipo de porta, gavetas, prateleiras, divisórias, fundo, rodapé, puxador). O app da marcenaria monta as peças e ferragens a partir disso, então NÃO repita em "pecas" as peças desses armários.
+   Regra da casa: a caixa interna é SEMPRE branca (caixa_colorida = false), a não ser que o marceneiro peça; portas, frentes de gaveta e rodapé vão na cor do projeto (porta_branca = false). Superiores levam fundo 6 mm; inferiores normalmente têm rodapé e não têm fundo.
+   Separe armários com medidas ou portas diferentes; módulos iguais usam "quantidade".
+   Use "pecas" e "ferragens" só para o que NÃO é armário (painel de TV, ripado, tampo avulso, prateleira solta, tamponamento extra), com comprimento × largura em mm, material_id da chapa, cor e fita (L = lado longo, C = lado curto; ex.: "1L", "2L2C", "" sem fita).
+   Em "materiais" pode deixar vazio quando tudo estiver em "armarios".
 5. Estimar os dias de mão de obra (fabricação + instalação) de um marceneiro.
 6. Listar as dúvidas que podem mudar o orçamento (medida que não dá para ver, tipo de porta, cor, se tem fundo, etc.).
 
@@ -196,6 +216,7 @@ async function analisarIA() {
     normalizarResultado(IA.resultado);
     IA.resultado.materiais.forEach((m) => { m.usar = true; });
     IA.notas = '';
+    if (S.draft.entrada === 'foto' && IA.resultado.armarios.length) { IA.carregando = false; await usarAnaliseIA({ auto: true }); }
   } catch (e) {
     IA.erro = mensagemErroIA(e);
   } finally {
@@ -236,7 +257,7 @@ function normalizarResultado(r) {
   if (!r || typeof r !== 'object') throw new Error('vazio');
   r.tipo_movel = r.tipo_movel || 'Móvel'; r.descricao = r.descricao || '';
   r.medidas = { largura_mm: 0, altura_mm: 0, profundidade_mm: 0, estimadas: true, ...(r.medidas || {}) };
-  for (const k of ['itens_identificados', 'materiais', 'pecas', 'ferragens', 'duvidas']) if (!Array.isArray(r[k])) r[k] = [];
+  for (const k of ['itens_identificados', 'armarios', 'materiais', 'pecas', 'ferragens', 'duvidas']) if (!Array.isArray(r[k])) r[k] = [];
   r.dias_trabalho = parseNum(r.dias_trabalho);
   return r;
 }
@@ -280,9 +301,34 @@ async function testarChaveIA() {
 }
 
 /* ---------- aplicar no orçamento ---------- */
-async function usarAnaliseIA() {
+async function usarAnaliseIA({ auto = false } = {}) {
   const r = IA.resultado; if (!r) return;
   const d = S.draft;
+  if (r.armarios.length) { // caminho automático: armários → regras do app → peças, material e preço
+    const T = (x) => (TIPOS_ARM[x] ? x : 'inferior');
+    d.armarios = r.armarios.map((x) => ({ ...novoArmario(T(x.tipo)), nome: x.nome || TIPOS_ARM[T(x.tipo)].nome,
+      L: String(Math.round(parseNum(x.comprimento_mm))), A: String(Math.round(parseNum(x.altura_mm))), P: String(Math.round(parseNum(x.profundidade_mm))),
+      qtd: String(Math.max(1, parseNum(x.quantidade) || 1)), portas: String(parseNum(x.portas)), tipoPorta: TIPO_PORTA[x.tipo_porta] ? x.tipo_porta : 'giro',
+      portaBranca: !!x.porta_branca, corPorta: x.cor_porta || '', caixaCor: !!x.caixa_colorida, corCaixa: '', gavetas: String(parseNum(x.gavetas)),
+      prat: String(parseNum(x.prateleiras)), div: String(parseNum(x.divisorias)), fundo: !!x.fundo, rodape: !!x.rodape, puxador: PUXADOR[x.puxador] ? x.puxador : 'comum' }));
+    const chapa1 = S.materiais.find((m) => m.unidade === 'chapa');
+    const extras = r.pecas.map((x) => ({ movel: x.movel || 'Extras', nome: x.nome, l: String(Math.round(parseNum(x.comprimento_mm))), a: String(Math.round(parseNum(x.largura_mm))), qtd: String(parseNum(x.quantidade) || 1),
+      mat: S.materiais.some((m) => m.id === x.material_id && m.unidade === 'chapa') ? x.material_id : chapa1?.id || '', cor: x.cor || '', fita: FITAS[x.fita] !== undefined ? x.fita : '', ia: true }));
+    const extrasF = r.ferragens.map((x) => { const m = S.materiais.find((k) => k.id === x.material_id) || S.materiais.find((k) => norm(k.nome) === norm(x.nome));
+      return { movel: x.movel || 'Extras', matId: m?.id || '', nome: m?.nome || x.nome, qtd: String(parseNum(x.quantidade) || 1), preco: m ? m.preco : '', ia: true }; });
+    d.pecas = (d.pecas || []).filter((p) => !p.gen && !p.ia).concat(extras);
+    d.ferr = (d.ferr || []).filter((f) => !f.gen && !f.ia).concat(extrasF);
+    d.descricao = $('#ia-descricao')?.value?.trim() || r.descricao; d.descAuto = false;
+    d.dias = numCampo(parseNum($('#ia-dias')?.value ?? r.dias_trabalho));
+    calcularArmarios(d, { silencioso: true });
+    const img = IA.arquivos.find((x) => x.tipo === 'imagem');
+    if (img && d.moveis?.length && !d.moveis.some((m) => m.foto)) { try { d.moveis[0].foto = await reduzirParaFoto(img.preview); salvarRascunho(); } catch (e) {} }
+    S.ui.pecasAberto = true; renderEditor();
+    const pc = calcPecas(d), pr = proposta(d);
+    toast(`Pronto: ${d.armarios.length} armário(s), ${num(pc.tot.pecas)} peças, material ${brl(pc.tot.total)} → ${brl(pr.cartao)}`);
+    if (!auto) $('#destaque')?.scrollIntoView({ block: 'center' });
+    return;
+  }
   const escolhidos = r.materiais.filter((m) => m.usar && parseNum(m.quantidade) > 0);
   let substituir = true;
   if (d.mats.length) {
@@ -323,9 +369,9 @@ async function usarAnaliseIA() {
 }
 
 /* ---------- tela ---------- */
-function iaCardHTML() {
-  return `<div class="card ia-card"><details class="recolhe" ${IA.arquivos.length || IA.resultado ? 'open' : ''}>
-    <summary>📷 Ler foto ou projeto com IA</summary>
+function iaCardHTML(aberto = false) {
+  return `<div class="card ia-card"><details class="recolhe" ${aberto || IA.arquivos.length || IA.resultado ? 'open' : ''}>
+    <summary>📷 Orçamento automático por foto ou projeto</summary>
     <div id="ia-box"></div>
   </details></div>`;
 }
@@ -355,8 +401,9 @@ function renderIA() {
         <div class="dica">Medidas: ${num(r.medidas.largura_mm, 0)} × ${num(r.medidas.altura_mm, 0)} × ${num(r.medidas.profundidade_mm, 0)} mm (L × A × P)${r.medidas.estimadas ? ' · <b style="color:var(--cobre-escuro)">estimadas pela imagem — confira</b>' : ''}</div>
         ${r.itens_identificados.length ? `<div class="ia-itens">${r.itens_identificados.map((it) => `<span class="selo">${num(it.quantidade, 0)} × ${esc(it.item)}</span>`).join('')}</div>` : ''}
         <label class="campo" style="margin-top:10px"><span>Descrição para a proposta (pode editar)</span><textarea class="inp" id="ia-descricao" style="min-height:90px">${esc(r.descricao)}</textarea></label>
-        <div class="ia-sub">Materiais sugeridos <small>(desmarque o que não usar e ajuste a quantidade)</small></div>
-        ${r.materiais.map((m, i) => `<div class="ia-mat ${m.usar ? '' : 'off'}">
+        ${r.armarios.length ? `<div class="ia-sub">Armários identificados <small>(já aplicados abaixo — corrija em "Armários" e toque em Calcular)</small></div>
+          ${r.armarios.map((a) => `<div class="ia-mat" style="grid-template-columns:1fr"><div class="ia-mat-info"><b>${esc(a.nome)}</b><small>${num(a.comprimento_mm, 0)} × ${num(a.altura_mm, 0)} × ${num(a.profundidade_mm, 0)} mm · ${a.portas} porta(s) ${esc(TIPO_PORTA[a.tipo_porta] || '')}${a.gavetas ? ` · ${a.gavetas} gaveta(s)` : ''} · ${a.porta_branca ? 'porta branca' : esc(a.cor_porta || 'cor a definir')}${a.quantidade > 1 ? ` · ${a.quantidade} iguais` : ''}</small></div></div>`).join('')}` : `<div class="ia-sub">Materiais sugeridos <small>(desmarque o que não usar e ajuste a quantidade)</small></div>`}
+        ${(r.armarios.length ? [] : r.materiais).map((m, i) => `<div class="ia-mat ${m.usar ? '' : 'off'}">
           <label class="check" style="min-height:44px"><input type="checkbox" data-iamat="${i}" data-k="usar" ${m.usar ? 'checked' : ''}></label>
           <div class="ia-mat-info"><b>${esc(m.nome)}</b><small>${catPreco(m)}${m.motivo ? ' · ' + esc(m.motivo) : ''}</small></div>
           <div class="sufixo ia-qtd"><input class="inp num" type="text" inputmode="decimal" data-iamat="${i}" data-k="quantidade" value="${esc(numCampo(Math.round(parseNum(m.quantidade) * 100) / 100))}"><i>${esc(m.unidade)}</i></div>
@@ -364,9 +411,9 @@ function renderIA() {
         ${r.pecas.length ? `<div class="ia-duvidas" style="background:var(--areia)"><b>Lista de peças:</b> ${num(r.pecas.reduce((s2, x) => s2 + (parseNum(x.quantidade) || 1), 0))} peças em ${new Set(r.pecas.map((x) => x.movel)).size} móvel(is)${r.ferragens.length ? ` + ${r.ferragens.length} ferragens` : ''}. Ao usar, elas vão para "Lista de peças e ferragens" para você conferir.</div>` : ''}
         <label class="campo" style="margin-top:10px"><span>Dias de mão de obra sugeridos</span>${campoNum('id="ia-dias"', r.dias_trabalho)}</label>
         ${r.duvidas.length ? `<div class="ia-duvidas"><b>Confira antes de mandar:</b><ul>${r.duvidas.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
-        <button class="btn verde bloco" data-act="ia-usar" style="margin-top:10px">✓ Está certo — usar no orçamento</button>
+        <button class="btn verde bloco" data-act="ia-usar" style="margin-top:10px">${r.armarios.length ? '↻ Aplicar de novo no orçamento' : '✓ Está certo — usar no orçamento'}</button>
         <button class="btn contorno bloco" data-act="ia-limpar" style="margin-top:8px">Descartar análise</button>
-      </div>` : `<p class="dica" style="margin:10px 0 0">A IA lê a foto/projeto, descreve o móvel e sugere materiais e dias. Você corrige o que precisar e só então os valores entram no orçamento. Usando: <b>${nomeIA()}</b>. Precisa de internet${(S.iaProv || 'claude') === 'gemini' ? ' (plano grátis do Google tem limite por dia)' : ' e custa alguns centavos na sua conta da Anthropic'}.</p>`}`;
+      </div>` : `<p class="dica" style="margin:10px 0 0">Mande a foto ou o projeto: a IA identifica os armários e o app monta sozinho as peças (caixa branca, frentes na cor), as ferragens, o material e o preço pela categoria do cliente. Depois é só conferir e corrigir. Usando: <b>${nomeIA()}</b>. Precisa de internet${(S.iaProv || 'claude') === 'gemini' ? ' (plano grátis do Google tem limite por dia)' : ' e custa alguns centavos na sua conta da Anthropic'}.</p>`}`;
 }
 
 /* ---------- configuração (aba Preços) ---------- */

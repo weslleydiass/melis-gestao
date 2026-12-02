@@ -389,3 +389,13 @@ details.recolhe.mini > summary { font-size: 14px; color: var(--cobre-escuro); }
 #pecas-det > summary small { font-weight: 600; font-size: 13px; }
 .grade.g3 .sufixo > .inp { padding-left: 8px; padding-right: 38px; }
 .grade.g3 .sufixo > i { right: 8px; font-size: 13px; }
+
+/* montador de armários */
+.arm { border: 1px solid var(--linha); border-radius: 12px; padding: 12px; margin-bottom: 12px; background: #fff; }
+.arm-dims { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.arm-dims .sufixo > .inp { padding-left: 8px; padding-right: 40px; }
+.arm-dims .sufixo > i { right: 8px; font-size: 13px; }
+.arm-cor { margin-top: 10px; display: grid; gap: 6px; }
+.arm-cor .seg { margin-bottom: 0; }
+.arm-checks { display: flex; gap: 18px; flex-wrap: wrap; }
+.seg.mini button { min-height: 44px; font-size: 14px; }
